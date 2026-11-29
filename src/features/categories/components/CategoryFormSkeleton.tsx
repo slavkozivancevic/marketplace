@@ -22,6 +22,8 @@ import { readRouteShape } from "@/lib/navigation/routeShape";
  */
 export type CategoryFormShape = {
   descriptions: Record<string, string | null>;
+  /** The translations (not the default locale) that have a slug: those show "Available". */
+  slugs: string[];
   isRoot: boolean;
   /** Labels of the attributes inherited from its ancestors, in the form's order. */
   inherited: string[];
@@ -36,7 +38,7 @@ export function categoryShapeKey(categoryId: string): string {
 }
 
 /** A new category: at the root, nothing inherited or assigned, the picker open. */
-const CREATE_SHAPE: Omit<CategoryFormShape, "descriptions"> = { isRoot: true, inherited: [], own: [], picker: true };
+const CREATE_SHAPE: Omit<CategoryFormShape, "descriptions" | "slugs"> = { isRoot: true, inherited: [], own: [], picker: true };
 
 /**
  * Placeholder for <CategoryForm>, shared by the create and edit loading states.
@@ -67,9 +69,14 @@ export function CategoryFormSkeleton({
       <SkeletonLocaleSections
         radius="lg"
         fields={["input", "slug", "textarea"]}
-        labelWidths={["w-16", "w-12", "w-24"]}
+        labels={[t("name"), t("slug"), t("description")]}
+        required={[true, false, false]}
+        descriptions={[undefined, t("slugDesc"), undefined]}
         mode={mode}
-        textareas={handed ? skeletonLocaleTextareas(handed.descriptions, t("descPlaceholder"), 2) : undefined}
+        translationSlugAvailable={handed ? handed.slugs : true}
+        // A new category's boxes hold only the placeholder, which still sizes
+        // the box (it wraps on a phone); an edit holds its own texts.
+        textareas={skeletonLocaleTextareas(handed?.descriptions ?? {}, t("descPlaceholder"), 2)}
       />
 
       <SettingField label={t("parent")} description={t("parentDesc")} />

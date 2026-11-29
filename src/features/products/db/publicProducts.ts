@@ -104,6 +104,9 @@ export function serializeListItem(p: ListItemRow): SerializedProductListItem {
     marketRules: marketRulesOf({ priceRules, marketRuleClocks }),
     schedule: schedulePricing(p),
     mediaCount: _count.media,
+    // Whether the product sells through variants - the product page skeleton
+    // draws option pills for one and the "no variants" notice for the other.
+    variantCount: _count.variants,
     // Resolved here, once, so every card surface (grid, wishlist, carousels)
     // answers the same way - and so the probes above never leak into the
     // payload as something a component might re-derive differently.

@@ -24,10 +24,11 @@ import type { CategoryListItem } from "../db/categories";
 import { getCategoryName } from "../utils/translations";
 import { cn } from "@/lib/utils";
 import { TruncatedTooltip } from "@/components/TruncatedTooltip";
-import { CATEGORY_COLS } from "./CategoryTableSkeleton";
+import { CATEGORY_COLS, CategoryTableHeader } from "./CategoryTableSkeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/IconButton";
 import { setRouteShape } from "@/lib/navigation/routeShape";
+import { DEFAULT_LOCALE } from "@/i18n/config";
 import { getAttributeLabel } from "@/features/attributes/utils/translations";
 import type { AttributeLibraryItem } from "@/features/attributes/db/attributes";
 import { inheritedAttributes } from "../utils/inheritedAttributes";
@@ -117,6 +118,7 @@ export function AdminCategoriesPage({
     const taken = new Set([...inherited.map((i) => i.attribute.id), ...ownIds]);
     const shape: CategoryFormShape = {
       descriptions: Object.fromEntries(category.translations.map((tr) => [tr.locale, tr.description])),
+      slugs: category.translations.filter((tr) => tr.locale !== DEFAULT_LOCALE && tr.slug).map((tr) => tr.locale),
       isRoot: !category.parentId,
       inherited: inherited.map((i) => getAttributeLabel(i.attribute, locale)),
       own,
@@ -212,17 +214,7 @@ export function AdminCategoriesPage({
           // the user can't start a second action on a different row.
           locked={isPending || isNavigating || isDuplicating}
         >
-          {/* Header */}
-          <div className="grid items-center gap-3 border-b p-3 text-xs font-medium text-muted-foreground bg-background sticky top-0 z-10 min-w-fit"
-            style={{ gridTemplateColumns: COLS }}>
-            <div>{t("name")}</div>
-            <div>{t("slug")}</div>
-            <div className="text-right">{t("products")}</div>
-            <div className="text-center">{t("status")}</div>
-            {/* pr-2.5 (10px) matches the trash icon's visible right edge -
-                36px icon Button with 16px glyph leaves 10px on each side. */}
-            <div className="text-right pr-2.5">{t("actions")}</div>
-          </div>
+          <CategoryTableHeader />
 
           {filtered.map((row) => {
             const isRoot = row.depth === 0;

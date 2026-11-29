@@ -25,7 +25,6 @@ export default async function AdminProductLoadingPage() {
           placeholder crumbs otherwise. */}
       <ProductDetailLoadingHeader
         area="admin"
-        placeholderCrumbs
         baseCrumbs={[
           { name: tCrumbs("admin"), href: getPathname({ href: "/admin", locale }) },
           { name: tCrumbs("adminProducts"), href: getPathname({ href: "/admin/products", locale }) },

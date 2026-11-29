@@ -435,9 +435,6 @@ export function QuickViewModal({ productId, onClose }: QuickViewModalProps) {
                             />
                           ) : (
                             <>
-                              {!loadedSlides.has(m.id) && (
-                                <div className="absolute inset-0 z-10 skeleton-shimmer" />
-                              )}
                               <RetryImage
                                 src={m.url}
                                 alt={`${localTitle} ${idx + 1}`}
@@ -452,6 +449,9 @@ export function QuickViewModal({ productId, onClose }: QuickViewModalProps) {
                                   if (!willRetry) markSlideLoaded(m.id);
                                 }}
                               />
+                              {!loadedSlides.has(m.id) && (
+                                <div className="pointer-events-none absolute inset-0 skeleton-shimmer" />
+                              )}
                             </>
                           )}
                         </div>
@@ -491,9 +491,6 @@ export function QuickViewModal({ productId, onClose }: QuickViewModalProps) {
                         i === currentSlide ? "border-primary" : "border-transparent hover:border-border",
                       )}
                     >
-                      {!loadedThumbs.has(m.id) && (
-                        <div className="absolute inset-0 z-10 skeleton-shimmer" />
-                      )}
                       <RetryImage
                         src={thumbSrc}
                         alt={`${localTitle} ${i + 1}`}
@@ -507,6 +504,9 @@ export function QuickViewModal({ productId, onClose }: QuickViewModalProps) {
                           if (!willRetry) markThumbLoaded(m.id);
                         }}
                       />
+                      {!loadedThumbs.has(m.id) && (
+                        <div className="pointer-events-none absolute inset-0 skeleton-shimmer" />
+                      )}
                       {m.mediaType === "VIDEO" && (
                         <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 text-white text-[8px] font-bold">
                           ▶

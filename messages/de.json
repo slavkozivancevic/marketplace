@@ -2213,6 +2213,7 @@
     "priceRuleLimitReached": "Ein Produkt kann höchstens {max} Preisregeln haben.",
     "categoryHasChildren": "Diese Abteilung hat noch {count} Unterkategorien. Verschieben oder löschen Sie diese zuerst.",
     "categoryHasProducts": "Diese Kategorie enthält noch {count} Produkte. Verschieben Sie sie zuerst in eine andere Kategorie.",
+    "categoryParentCycle": "Eine Kategorie kann nicht unter sich selbst oder unter eine ihrer eigenen Unterkategorien gestellt werden. Wählen Sie eine andere übergeordnete Kategorie.",
     "attributeInUse": "Dieses Attribut hat noch {count} Werte an Produkten. Entfernen Sie es zuerst von diesen Produkten.",
     "brandInUse": "Diese Marke wird noch von {count} Produkten verwendet. Weisen Sie ihnen zuerst eine andere Marke zu oder löschen Sie sie.",
     "returnNotEligible": "Diese Bestellung ist nicht für eine Rückgabe berechtigt.",

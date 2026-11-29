@@ -47,13 +47,24 @@ export function SlugAvailabilityIndicator({
   autoResolves?: boolean;
 }) {
   const t = useTranslations("slugAvailability");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // Editing: the slug the form opens on is the record's own saved one, which
+  // the `(locale, slug)` unique constraint already holds for it - available by
+  // definition. It reads "Available" from the first frame instead of flashing
+  // "Checking..." (and changing width) on every edit page that loads.
+  const [savedSlug] = useState(() => (excludeId ? (slug ?? "").trim() : ""));
+  const [status, setStatus] = useState<Status>(() =>
+    savedSlug ? { kind: "ok" } : { kind: "idle" },
+  );
 
   useEffect(() => {
     const trimmed = (slug ?? "").trim();
     if (!trimmed) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setStatus({ kind: "idle" });
+      return;
+    }
+    if (trimmed === savedSlug) {
+      setStatus({ kind: "ok" });
       return;
     }
     setStatus({ kind: "checking" });
@@ -78,7 +89,7 @@ export function SlugAvailabilityIndicator({
       clearTimeout(timer);
       abort.abort();
     };
-  }, [entity, locale, slug, excludeId]);
+  }, [entity, locale, slug, excludeId, savedSlug]);
 
   if (status.kind === "idle") return null;
 

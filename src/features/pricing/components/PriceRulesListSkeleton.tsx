@@ -1,27 +1,22 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import {
-  Skeleton,
-  SkeletonBreadcrumbs,
-  SkeletonButton,
-  SkeletonCopy,
-  SkeletonPageHeader,
-} from "@/components/ui/skeleton";
+import { Skeleton, SkeletonButton, SkeletonCopy } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { VerificationRequiredNotice } from "@/components/VerificationRequiredNotice";
 import { readRouteShape } from "@/lib/navigation/routeShape";
 import { PRICE_RULES_PER_PRODUCT_MAX } from "../schema/priceRules";
 import { PRICE_RULES_GRID } from "./priceRulesGrid";
-import { CAL, calendarPeriods, displayRows } from "./calendarDisplay";
+import { CAL, calendarPeriods, dayOfMonth, displayRows, monthName } from "./calendarDisplay";
 import { useRuleCellText } from "./useRuleCellText";
 import type { PricingListView } from "./pricingListView";
 import type { PricingScope } from "./PriceRulesScreens";
+import { PricingLoadingHeader } from "./PricingLoadingHeader";
 
 /** What a page linking to the rules list hands its skeleton (see PriceRulesLink). */
 export type PricingListShape = { view: PricingListView; canWrite: boolean; verified: boolean };
@@ -56,24 +51,12 @@ export function PriceRulesListSkeleton({ scope }: { scope: PricingScope }) {
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <div className="shrink-0 px-6 pt-2 sticky-header-bg">
-        {/* Root crumbs, product title, "Price rules". */}
-        <SkeletonBreadcrumbs
-          segments={4}
-          widths={scope === "admin" ? ["w-9", "w-12", "w-24", "w-16"] : ["w-20", "w-20", "w-24", "w-16"]}
-        />
-        <SkeletonPageHeader
-          title={t("title")}
-          description={shape ? t("description", { title: shape.view.title }) : undefined}
-          descriptionWidth="w-80 max-w-full"
-          actions={
-            <>
-              <SkeletonButton label={t("backToProduct")} />
-              {showAdd && <SkeletonButton label={t("addRule")} />}
-            </>
-          }
-        />
-      </div>
+      <PricingLoadingHeader
+        scope={scope}
+        page="list"
+        knownTitle={shape?.view.title}
+        actions={showAdd && <SkeletonButton label={t("addRule")} />}
+      />
       <div aria-hidden className="flex-1 overflow-y-auto min-h-0 px-6 pb-6 space-y-6">
         {shape ? <HandedOverBody shape={shape} /> : <DefaultBody />}
       </div>
@@ -268,7 +251,7 @@ function ViewCalendar({ view }: { view: PricingListView }) {
   const display = displayRows(view.calendarRows, view.rowLabels, tCal("allVariants"));
   return (
     <>
-      <CalendarStrip labels={display.map((d) => d.label)} />
+      <CalendarStrip labels={display.map((d) => d.label)} days={view.calendarRows[0]?.days.map((d) => d.date)} />
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         <LegendItem>{tCal("base")}</LegendItem>
         {view.scheduleRuleIds.map((id) => (
@@ -285,20 +268,57 @@ function ViewCalendar({ view }: { view: PricingListView }) {
   );
 }
 
-/** `PriceCalendar`'s grid: two header lines (month, day), then one row per label. */
-function CalendarStrip({ labels }: { labels: string[] }) {
+/**
+ * `PriceCalendar`'s grid: two header lines (month, day), then one row per
+ * label. Handed the calendar's days, the month names and day numbers are the
+ * real ones, as transparent copy - without them those two lines were empty
+ * and filled in when the page landed. Opened cold, the days are not known (a
+ * prerendered skeleton has no "today"), so each number is a bar in its cell.
+ */
+function CalendarStrip({ labels, days }: { labels: string[]; days?: string[] }) {
+  const tCal = useTranslations("priceRules.calendar");
+  const locale = useLocale();
   return (
     <div className="overflow-hidden rounded-lg border">
       <div className="min-w-fit p-3">
-        <div className={CAL.headLine} />
-        <div className={cn("mt-0.5", CAL.headLine)} />
+        <div className={cn("flex", CAL.gap, CAL.headLine)}>
+          <div className={CAL.label} />
+          {days?.map((d, i) => (
+            <div key={d} className="relative w-5 shrink-0">
+              {(i === 0 || dayOfMonth(d) === 1) && (
+                <span className="absolute left-0 top-0 whitespace-nowrap text-[11px] font-semibold leading-4">
+                  <SkeletonCopy>{monthName(d, locale)}</SkeletonCopy>
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className={cn("mt-0.5 flex", CAL.gap, CAL.headLine)}>
+          <div className={cn(CAL.label, "text-[11px] leading-4")}>
+            <SkeletonCopy>{`${tCal("today")} →`}</SkeletonCopy>
+          </div>
+          {days
+            ? days.map((d, i) => (
+                <div
+                  key={d}
+                  className={cn("w-5 shrink-0 text-center text-[10px] leading-4 tabular-nums", i === 0 && "font-bold")}
+                >
+                  <SkeletonCopy>{String(dayOfMonth(d))}</SkeletonCopy>
+                </div>
+              ))
+            : Array.from({ length: DAYS }, (_, d) => (
+                <div key={d} className="flex w-5 shrink-0 items-center justify-center">
+                  <Skeleton className="h-2.5 w-3" />
+                </div>
+              ))}
+        </div>
         <div className="mt-2 space-y-1">
           {labels.map((label, i) => (
             <div key={i} className={cn("flex items-center", CAL.gap)}>
               <div className={cn(CAL.label, "truncate pr-3 text-xs font-medium")}>
                 <SkeletonCopy>{label}</SkeletonCopy>
               </div>
-              {Array.from({ length: DAYS }, (_, d) => (
+              {Array.from({ length: days?.length ?? DAYS }, (_, d) => (
                 <Skeleton key={d} className={CAL.cell} />
               ))}
             </div>

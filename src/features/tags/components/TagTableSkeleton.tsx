@@ -1,5 +1,5 @@
-import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslations } from "next-intl";
+import { Skeleton, SKELETON_FILL_ROWS, SkeletonSearchCount } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 
 /**
@@ -36,56 +36,42 @@ export function TagSkeletonRow() {
 }
 
 /**
- * Full tags surface placeholder: the search row above the table plus the table,
- * matching <AdminTagsPage>'s `flex flex-col gap-4` wrapper.
+ * The table's header row - the real one, used by <AdminTagsPage> too, so the
+ * loading table's header IS the loaded one.
  */
-export function TagTableSkeleton({ rows = 8 }: { rows?: number }) {
+export function TagTableHeader() {
+  const t = useTranslations();
   return (
-    <div className="flex flex-col gap-4 flex-1 min-h-0">
-      <div className="flex flex-wrap items-center gap-3 shrink-0">
-        <Skeleton className="h-8 flex-1 min-w-0 max-w-sm rounded-lg" />
-        <div className="flex h-4 items-center ml-auto">
-          <Skeleton className="h-3 w-16" />
-        </div>
-      </div>
-
-      <TableScroll>
-        <div
-          role="row"
-          className="grid items-center gap-4 border-b p-3 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit"
-          style={{ gridTemplateColumns: TAG_COLS }}
-        >
-          <HeaderCell className="w-12" />
-          <HeaderCell className="w-10" />
-          <HeaderCell className="w-14" align="end" />
-          <HeaderCell className="w-12" align="end" cellClassName="pr-2.5" />
-        </div>
-        {Array.from({ length: rows }, (_, i) => (
-          <TagSkeletonRow key={i} />
-        ))}
-      </TableScroll>
+    <div
+      role="row"
+      className="grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground bg-background rounded-t-lg sticky top-0 z-10 min-w-fit"
+      style={{ gridTemplateColumns: TAG_COLS }}
+    >
+      <div role="columnheader">{t("tags.name")}</div>
+      <div role="columnheader">{t("tags.slug")}</div>
+      <div role="columnheader" className="text-right">{t("tags.products")}</div>
+      <div role="columnheader" className="text-right pr-2.5">{t("tags.actions")}</div>
     </div>
   );
 }
 
-function HeaderCell({
-  className,
-  align = "start",
-  cellClassName,
-}: {
-  className?: string;
-  align?: "start" | "end";
-  cellClassName?: string;
-}) {
+/**
+ * Full tags surface placeholder: the search row above the table plus the table,
+ * matching <AdminTagsPage>'s `flex flex-col gap-4` wrapper. The rows fill the
+ * table: how many there are is the data's, and a list that turns out shorter
+ * only loses rows at the bottom - never a row the eye was reading.
+ */
+export function TagTableSkeleton({ rows = SKELETON_FILL_ROWS }: { rows?: number }) {
+  const t = useTranslations();
   return (
-    <div
-      className={cn(
-        "flex h-5 items-center",
-        align === "end" && "justify-end",
-        cellClassName,
-      )}
-    >
-      <Skeleton className={cn("h-3.5", className)} />
+    <div className="flex flex-col gap-4 flex-1 min-h-0">
+      <SkeletonSearchCount count={t("tags.listCount", { count: 20 })} />
+      <TableScroll>
+        <TagTableHeader />
+        {Array.from({ length: rows }, (_, i) => (
+          <TagSkeletonRow key={i} />
+        ))}
+      </TableScroll>
     </div>
   );
 }

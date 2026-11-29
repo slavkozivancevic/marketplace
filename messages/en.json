@@ -2213,6 +2213,7 @@
     "priceRuleLimitReached": "A product can have at most {max} price rules.",
     "categoryHasChildren": "This department still has {count} subcategories. Move or delete them first.",
     "categoryHasProducts": "This category still holds {count} products. Move them to another category first.",
+    "categoryParentCycle": "A category cannot be placed under itself or under one of its own subcategories. Pick a different parent.",
     "attributeInUse": "This attribute still holds {count} values on products. Remove it from those products first.",
     "brandInUse": "This brand is still used by {count} products. Reassign or delete them first.",
     "returnNotEligible": "This order is not eligible for a return.",

@@ -29,7 +29,8 @@ export function TrustPointFormSkeleton({
       <SkeletonLocaleSections
         radius="lg"
         fields={["input", "input"]}
-        labelWidths={["w-12", "w-20"]}
+        labels={[t("label"), t("sublabel")]}
+        required={[true, false]}
         mode={mode}
       />
 
@@ -38,12 +39,8 @@ export function TrustPointFormSkeleton({
         <p className="text-xs font-semibold uppercase tracking-widest">
           <SkeletonCopy>{t("presentation")}</SkeletonCopy>
         </p>
-        <SkeletonFormRow labelWidth="w-10" />
-        <div className="space-y-2">
-          <Skeleton className="h-3.5 w-14" />
-          <Skeleton className="h-8 w-full rounded-lg" />
-          <SkeletonFormDescription>{t("orderDesc")}</SkeletonFormDescription>
-        </div>
+        <SkeletonFormRow label={t("icon")} required />
+        <SkeletonFormRow label={t("order")} required description={t("orderDesc")} />
         {/* The switch row is a <FormItem>, so its `space-y-2` survives the
             flex classes: Tailwind 4 puts an 8px bottom margin on the text
             block, which makes the row 8px taller. Kept here for the same box. */}

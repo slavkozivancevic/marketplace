@@ -1,5 +1,7 @@
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton, SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 
 /**
@@ -119,8 +121,10 @@ export function ProductTableSkeletonRow({
       </div>
       <Skeleton className="h-4 w-full" />
       <Skeleton className="h-4 w-16 ml-auto" />
-      {/* <Badge> is h-5 / rounded-4xl. */}
-      <Skeleton className="h-5 w-16 rounded-4xl mx-auto" />
+      {/* The status <Badge> with the usual status's real label, transparent. */}
+      <div className="flex justify-center">
+        <SkeletonStatusBadge />
+      </div>
       {showCreatedBy && <Skeleton className="h-3.5 w-20" />}
       {showActions && (
         // Three `size="icon"` buttons: size-8 (32px), rounded-lg, gap-1.
@@ -136,7 +140,7 @@ export function ProductTableSkeletonRow({
 
 /** Full table placeholder - the scroll container, header and `rows` rows. */
 export function ProductTableSkeleton({
-  rows = 8,
+  rows = SKELETON_FILL_ROWS,
   showActions = false,
   showCreatedBy = false,
 }: ProductTableSkeletonProps & { rows?: number }) {
@@ -154,4 +158,10 @@ export function ProductTableSkeleton({
       ))}
     </TableScroll>
   );
+}
+
+/** A "Published" status badge - most listed products are - drawn transparent. */
+function SkeletonStatusBadge() {
+  const t = useTranslations("products");
+  return <Badge className="animate-pulse bg-muted text-transparent">{t("published")}</Badge>;
 }

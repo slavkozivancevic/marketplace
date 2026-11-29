@@ -2,12 +2,11 @@
 import axios from "axios";
 import { useTranslations } from "next-intl";
 
-import { cn } from "@/lib/utils";
 
 import { useInfiniteVirtualList } from "@/components/infinite/useInfiniteVirtualList";
 import { OrderTableRow } from "./OrderTableRow";
 // Grid template is owned by the skeleton module so the two can never drift.
-import { ORDER_COLS, OrderSkeletonRow } from "./OrderTableSkeleton";
+import { OrderSkeletonRow, OrderTableHeader } from "./OrderTableSkeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Link } from "@/i18n/navigation";
 import type { UserOrderListItem } from "../db/orders";
@@ -35,25 +34,6 @@ function buildFetcher(filters: OrderFilters) {
     const { data } = await axios.get(`/api/dashboard/orders?${params.toString()}`);
     return data;
   };
-}
-
-function OrderTableHeader({ t }: { t: ReturnType<typeof useTranslations> }) {
-  return (
-    <div
-      role="row"
-      className={cn(
-        "grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
-        ORDER_COLS,
-      )}
-    >
-      <div role="columnheader">{t("orders.orderId")}</div>
-      <div role="columnheader">{t("orders.date")}</div>
-      <div role="columnheader">{t("orders.time")}</div>
-      <div role="columnheader">{t("orders.items")}</div>
-      <div role="columnheader" className="text-right">{t("orders.yourTotal")}</div>
-      <div role="columnheader" className="text-center">{t("orders.status")}</div>
-    </div>
-  );
 }
 
 export function OrdersList({
@@ -88,7 +68,7 @@ export function OrdersList({
   if (query.status === "pending") {
     return (
       <TableScroll>
-        <OrderTableHeader t={t} />
+        <OrderTableHeader />
         {Array.from({ length: 8 }).map((_, i) => (
           <OrderSkeletonRow key={i} />
         ))}
@@ -130,7 +110,7 @@ export function OrdersList({
   if (!query.hasNextPage) {
     return (
       <TableScroll ref={parentRef} locked={isPlaceholderData}>
-        <OrderTableHeader t={t} />
+        <OrderTableHeader />
         {items.map((order) => (
           <OrderTableRow key={order.id} order={order} />
         ))}
@@ -141,7 +121,7 @@ export function OrdersList({
   // Large dataset - virtualized scroll container.
   return (
     <TableScroll ref={parentRef} locked={isPlaceholderData}>
-      <OrderTableHeader t={t} />
+      <OrderTableHeader />
       <div
         style={{
           height: virtualizer.getTotalSize(),

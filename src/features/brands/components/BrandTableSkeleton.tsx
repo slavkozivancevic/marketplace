@@ -1,5 +1,5 @@
-import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslations } from "next-intl";
+import { Skeleton, SKELETON_FILL_ROWS, SkeletonSearchCount } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 
 /**
@@ -40,62 +40,46 @@ export function BrandSkeletonRow() {
 }
 
 /**
- * Full brands surface placeholder: the search row above the table plus the
- * table itself, matching <AdminBrandsPage>'s `flex flex-col gap-4` wrapper.
+ * The table's header row - the real one, also rendered by <AdminBrandsPage>,
+ * so the loading table's header IS the loaded one.
  */
-export function BrandTableSkeleton({ rows = 8 }: { rows?: number }) {
+export function BrandTableHeader() {
+  const t = useTranslations();
   return (
-    <div className="flex flex-col gap-4 flex-1 min-h-0">
-      {/* Search row: <SearchInput> (h-8, rounded-lg, flex-1 max-w-sm) and a
-          right-aligned `text-xs` result count. */}
-      <div className="flex flex-wrap items-center gap-3 shrink-0">
-        <Skeleton className="h-8 flex-1 min-w-0 max-w-sm rounded-lg" />
-        <div className="flex h-4 items-center ml-auto">
-          <Skeleton className="h-3 w-16" />
-        </div>
-      </div>
-
-      <TableScroll>
-        {/* Header: `text-sm` cells -> 44px tall (12 + 20 + 12). Note it has no
-            `shrink-0` in the real table. */}
-        <div
-          role="row"
-          className="grid items-center gap-4 border-b p-3 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit"
-          style={{ gridTemplateColumns: BRAND_COLS }}
-        >
-          <HeaderCell className="w-8" />
-          <HeaderCell className="w-12" />
-          <HeaderCell className="w-10" />
-          <HeaderCell className="w-16" />
-          <HeaderCell className="w-14" align="end" />
-          <HeaderCell className="w-12" align="end" cellClassName="pr-2.5" />
-        </div>
-        {Array.from({ length: rows }, (_, i) => (
-          <BrandSkeletonRow key={i} />
-        ))}
-      </TableScroll>
+    <div
+      role="row"
+      className="grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground bg-background rounded-t-lg sticky top-0 z-10 min-w-fit"
+      style={{ gridTemplateColumns: BRAND_COLS }}
+    >
+      <div role="columnheader">{t("brands.logo")}</div>
+      <div role="columnheader">{t("brands.name")}</div>
+      <div role="columnheader">{t("brands.slug")}</div>
+      <div role="columnheader">{t("brands.description")}</div>
+      <div role="columnheader" className="text-right">{t("brands.products")}</div>
+      {/* pr-2.5 (10px) aligns the label with the trash icon's visible right
+          edge - the icon Button is 36px with a 16px glyph, so the rightmost
+          icon stops 10px before the cell's right border. */}
+      <div role="columnheader" className="text-right pr-2.5">{t("brands.actions")}</div>
     </div>
   );
 }
 
-function HeaderCell({
-  className,
-  align = "start",
-  cellClassName,
-}: {
-  className?: string;
-  align?: "start" | "end";
-  cellClassName?: string;
-}) {
+/**
+ * Full brands surface placeholder: the search row above the table plus the
+ * table itself, matching <AdminBrandsPage>'s `flex flex-col gap-4` wrapper.
+ * The rows fill the table (see SKELETON_FILL_ROWS).
+ */
+export function BrandTableSkeleton({ rows = SKELETON_FILL_ROWS }: { rows?: number }) {
+  const t = useTranslations();
   return (
-    <div
-      className={cn(
-        "flex h-5 items-center",
-        align === "end" && "justify-end",
-        cellClassName,
-      )}
-    >
-      <Skeleton className={cn("h-3.5", className)} />
+    <div className="flex flex-col gap-4 flex-1 min-h-0">
+      <SkeletonSearchCount count={t("brands.listCount", { count: 20 })} />
+      <TableScroll>
+        <BrandTableHeader />
+        {Array.from({ length: rows }, (_, i) => (
+          <BrandSkeletonRow key={i} />
+        ))}
+      </TableScroll>
     </div>
   );
 }

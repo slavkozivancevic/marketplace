@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 // Grid template + row placeholder are owned by the skeleton module so the real
 // table and its loading state can never describe different columns.
-import { REVIEW_COLS as GRID, ReviewSkeletonRow as SkeletonRow } from "./ReviewTableSkeleton";
+import { REVIEW_COLS as GRID, ReviewSkeletonRow as SkeletonRow, ReviewTableHeader } from "./ReviewTableSkeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ActionButton } from "@/components/ActionButton";
 import { useRouter } from "@/i18n/navigation";
@@ -281,17 +281,7 @@ export function ReviewsView({ counts }: { counts: Record<ReviewStatus, number> }
   const statusLabel = (s: "PENDING" | "APPROVED" | "REJECTED") =>
     `${t(`status.${s.toLowerCase()}` as Parameters<typeof t>[0])} (${counts[s]})`;
 
-  const Header = (
-    <div role="row" className={cn(GRID, "border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit")}>
-      <div role="columnheader">{t("colProduct")}</div>
-      <div role="columnheader">{t("colAuthor")}</div>
-      <div role="columnheader">{t("colRating")}</div>
-      <div role="columnheader">{t("colComment")}</div>
-      <div role="columnheader" className="text-center">{t("colStatus")}</div>
-      <div role="columnheader">{t("colDate")}</div>
-      <div role="columnheader" className="text-right pr-2">{t("colActions")}</div>
-    </div>
-  );
+  const Header = <ReviewTableHeader />;
 
   const selectedStatusLabel = f.status ? statusLabel(f.status) : t("allStatuses");
 

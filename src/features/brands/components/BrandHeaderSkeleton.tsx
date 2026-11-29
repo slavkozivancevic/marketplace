@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { routing } from "@/i18n/routing";
-import { Skeleton, SkeletonBreadcrumbs, SkeletonButton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonButton, SkeletonTrail } from "@/components/ui/skeleton";
 import { brandPageHint } from "@/features/brands/brandPageHint";
 import { BrandPageHeader, brandHeaderProps } from "./BrandPageHeader";
 
@@ -50,7 +50,7 @@ export function BrandHeaderSkeleton() {
   // description bars to the real `text-2xl`/`text-sm` line boxes.
   return (
     <div className="shrink-0 px-6 pt-2 pb-4 mb-2 sticky-header-bg">
-      <SkeletonBreadcrumbs segments={3} />
+      <SkeletonTrail items={[tCrumbs("home"), tCrumbs("brands"), { pending: tCrumbs("brands") }]} />
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-4 min-w-0">
           <Skeleton className="h-16 w-16 rounded-xl shrink-0" />

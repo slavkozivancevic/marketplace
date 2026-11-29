@@ -1,5 +1,6 @@
 import { platformFeeAmount } from "@/features/payments/config";
 import { getVariantLabel } from "@/features/attributes/utils/translations";
+import { getProductTitle } from "@/features/products/utils/translations";
 import { deriveSellerPartStage, sellerPartRefundState, type OrderStatusValue, type PaymentStatusValue } from "./status";
 import { sellerOrderMoney } from "./sellerOrderMoney";
 import { orgOrderActions } from "./orgOrderActions";
@@ -53,11 +54,20 @@ export type OrgOrderDetailShape = {
     carrier: string | null;
     trackingNumber: string | null;
   } | null;
-  /** Returns this seller has on the order (the returns card). */
-  returnsCount: number;
+  /** This seller's returns on the order, newest first - the returns card. */
+  returns: {
+    status: string;
+    lines: { title: string; variantLabel: string | null; quantity: number }[];
+    reason: string | null;
+    refundAmount: number | null;
+  }[];
   ledger: OrgOrderLedgerRowShape[];
-  /** One entry per line: whether it has a second (variant / SKU) line. */
-  items: { subline: boolean }[];
+  /**
+   * One entry per line. The title truncates, but the variant / SKU line and
+   * the "price × qty" line wrap on a narrow screen, beside a total whose width
+   * decides where - so all three are carried as text.
+   */
+  items: { subline: string | null; price: number; quantity: number }[];
   isCod: boolean;
   isCancelled: boolean;
   discountAmount: number;
@@ -105,7 +115,7 @@ export function buildOrgOrderDetailShape({
   organizationId,
   orgSubtotal,
   hasActiveReturn,
-  returnsCount,
+  returns,
   canManage,
 }: {
   order: {
@@ -126,6 +136,10 @@ export function buildOrgOrderDetailShape({
     shippingPostalCode: string | null;
     shippingCountry: string | null;
     items: {
+      id: string;
+      price: number;
+      quantity: number;
+      product: Parameters<typeof getProductTitle>[0];
       variant: Parameters<typeof getVariantLabel>[0] & { sku: string | null } | null;
     }[];
   };
@@ -152,7 +166,13 @@ export function buildOrgOrderDetailShape({
   organizationId: string;
   orgSubtotal: number;
   hasActiveReturn: boolean;
-  returnsCount: number;
+  /** This seller's returns, newest first - `getOrgOrderReturns`' order. */
+  returns: {
+    status: string;
+    reason: string | null;
+    refundAmount: number | null;
+    items: { orderItemId: string; quantity: number }[];
+  }[];
   canManage: boolean;
 }): OrgOrderDetailShape {
   const ledger = orgLedger(txns, organizationId, order.paymentStatus, part);
@@ -210,7 +230,23 @@ export function buildOrgOrderDetailShape({
             trackingNumber: part.trackingNumber,
           }
         : null,
-    returnsCount: canManage ? returnsCount : 0,
+    // The page names each return line the way the order names it - the title
+    // and variant label in the buyer's order-time locale.
+    returns: canManage
+      ? returns.map((r) => ({
+          status: r.status,
+          lines: r.items.map((ri) => {
+            const item = order.items.find((it) => it.id === ri.orderItemId);
+            return {
+              title: item ? getProductTitle(item.product, order.locale) : "",
+              variantLabel: item ? getVariantLabel(item.variant, order.locale) : null,
+              quantity: ri.quantity,
+            };
+          }),
+          reason: r.reason,
+          refundAmount: r.refundAmount,
+        }))
+      : [],
     ledger: ledger.paymentTransactions.map((t) => ({
       type: t.type,
       provider: t.provider,
@@ -221,9 +257,16 @@ export function buildOrgOrderDetailShape({
       refundState: t.refundState,
       reversedNet: t.reversedNet,
     })),
-    items: order.items.map((item) => ({
-      subline: getVariantLabel(item.variant, order.locale) != null || !!item.variant?.sku,
-    })),
+    // The page's second line: the variant label, else "SKU: ..." (the page
+    // prefixes the literal "SKU: " too), else none.
+    items: order.items.map((item) => {
+      const label = getVariantLabel(item.variant, order.locale);
+      return {
+        subline: label ?? (item.variant?.sku ? `SKU: ${item.variant.sku}` : null),
+        price: item.price,
+        quantity: item.quantity,
+      };
+    }),
     isCod,
     isCancelled,
     discountAmount: order.discountAmount,

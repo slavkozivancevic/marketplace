@@ -9,7 +9,9 @@ import {
   SkeletonCopy,
   SkeletonFormDescription,
   SkeletonFormRow,
+  SkeletonLabel,
 } from "@/components/ui/skeleton";
+import { DEFAULT_LOCALE, LOCALE_LABELS, NON_DEFAULT_LOCALES } from "@/i18n/config";
 import { readRouteShape } from "@/lib/navigation/routeShape";
 import { OPTION_TYPES, type AttributeTypeValue } from "../schema/attributes";
 
@@ -51,15 +53,13 @@ export function AttributeFormSkeleton({
     <SkeletonAdminForm mode={mode} submitLabel={t("create")}>
       <div className="rounded-lg border border-border/60 p-4 space-y-4">
         {/* Locale caption: `text-xs font-semibold uppercase tracking-widest`. */}
-        <div className="flex h-4 items-center">
-          <Skeleton className="h-3 w-24" />
-        </div>
-        <div className="space-y-2">
-          <Skeleton className="h-3.5 w-14" />
-          <Skeleton className="h-8 w-full rounded-lg" />
-          <SkeletonFormDescription>{t("labelDesc")}</SkeletonFormDescription>
-        </div>
-        <SkeletonFormRow kind="key" labelWidth="w-10" mode={mode} />
+        <p className="text-xs font-semibold uppercase tracking-widest">
+          <SkeletonCopy>
+            {LOCALE_LABELS[DEFAULT_LOCALE].emoji} {LOCALE_LABELS[DEFAULT_LOCALE].label}
+          </SkeletonCopy>
+        </p>
+        <SkeletonFormRow kind="input-hint" label={t("label")} required description={t("labelDesc")} />
+        <SkeletonFormRow kind="key" label={t("key")} description={t("keyDesc")} mode={mode} />
         <LocaleLabelInputsSkeleton />
       </div>
 
@@ -67,13 +67,13 @@ export function AttributeFormSkeleton({
           `flex-1 min-w-48`, the RANGE-only unit field `w-40` beside it. */}
       <div className="flex flex-wrap gap-4">
         <div className="flex-1 min-w-48 space-y-2">
-          <Skeleton className="h-3.5 w-10" />
+          <SkeletonLabel label={t("type")} />
           <Skeleton className="h-8 w-full rounded-lg" />
           <SkeletonFormDescription>{t(`typeDesc_${shape.type}`)}</SkeletonFormDescription>
         </div>
         {shape.type === "RANGE" && (
           <div className="w-40 space-y-2">
-            <Skeleton className="h-3.5 w-14" />
+            <SkeletonLabel label={t("unit")} />
             <Skeleton className="h-8 w-full rounded-lg" />
             <SkeletonFormDescription>{t("unitDesc")}</SkeletonFormDescription>
           </div>
@@ -84,7 +84,7 @@ export function AttributeFormSkeleton({
         // Options editor: the required label opposite an "Add option" button.
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <Skeleton className="h-3.5 w-16" />
+            <SkeletonLabel label={t("options")} required />
             <SkeletonButton size="sm" label={t("addOption")} withIcon />
           </div>
 
@@ -117,7 +117,7 @@ export function AttributeFormSkeleton({
 
       {/* Order: a `w-32` NumberStepper plus its description. */}
       <div className="space-y-2">
-        <Skeleton className="h-3.5 w-12" />
+        <SkeletonLabel label={t("order")} />
         <Skeleton className="h-8 w-32 rounded-lg" />
         <SkeletonFormDescription>{t("orderDesc")}</SkeletonFormDescription>
       </div>
@@ -133,11 +133,13 @@ export function AttributeFormSkeleton({
 function LocaleLabelInputsSkeleton() {
   return (
     <div className="grid gap-2 sm:grid-cols-3">
-      {Array.from({ length: 3 }, (_, i) => (
-        <div key={i} className="space-y-2">
-          <div className="flex h-4 items-center">
-            <Skeleton className="h-3 w-16" />
-          </div>
+      {NON_DEFAULT_LOCALES.map((loc) => (
+        <div key={loc} className="space-y-2">
+          <p className="text-xs">
+            <SkeletonCopy>
+              {LOCALE_LABELS[loc].emoji} {LOCALE_LABELS[loc].label}
+            </SkeletonCopy>
+          </p>
           <Skeleton className="h-8 w-full rounded-lg" />
         </div>
       ))}

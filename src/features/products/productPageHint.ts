@@ -33,3 +33,57 @@ export function productMediaCountHint(slug: string | undefined): number | undefi
   if (!slug) return undefined;
   return mediaCountBySlug.get(normalize(slug));
 }
+
+const headerBySlug = new Map<string, { title: string; shortDescription: string | null }>();
+
+/**
+ * The product page's header - its title (also the last crumb) and the short
+ * description under it - recorded by the card that was clicked, so the page's
+ * skeleton draws the loaded header: the title and description wrap where the
+ * page's will, at every width.
+ */
+export function rememberProductHeader(slug: string, header: { title: string; shortDescription: string | null }): void {
+  if (slug && header.title) headerBySlug.set(normalize(slug), header);
+}
+
+/** The recorded header for this slug, or `undefined`. */
+export function productHeaderHint(slug: string | undefined): { title: string; shortDescription: string | null } | undefined {
+  return slug ? headerBySlug.get(normalize(slug)) : undefined;
+}
+
+/**
+ * What the clicked card knows about the product page's purchase card - the
+ * rows that exist only for some products. The brand row, the bestseller pill
+ * (it also moves the card's top padding), the warranty line, the seller's
+ * free-delivery and lead-time lines, the sale price, and whether the product
+ * has variants (option pills) or a stock line. Tags, option labels and the
+ * return window are not on a card; those stay the skeleton's defaults.
+ */
+export type ProductPurchaseHint = {
+  /** The brand's name in the page locale, or null for a product without one. */
+  brandName: string | null;
+  isBestseller: boolean;
+  /** The price as the card shows it, and the struck-through one when on sale. */
+  price: string;
+  compareAt: string | null;
+  discountPct: number | null;
+  warrantyMonths: number | null;
+  /** Free-delivery line text, or null when the seller never delivers free. */
+  freeDelivery: string | null;
+  leadTime: { min: number; max: number } | null;
+  /** True for a product sold through variants (option pills, no stock line). */
+  hasVariants: boolean;
+  /** `Product.stock` of a variant-less product: a stock line when not null. */
+  stock: number | null;
+};
+
+const purchaseBySlug = new Map<string, ProductPurchaseHint>();
+
+export function rememberProductPurchase(slug: string, hint: ProductPurchaseHint): void {
+  if (slug) purchaseBySlug.set(normalize(slug), hint);
+}
+
+/** The recorded purchase-card facts for this slug, or `undefined`. */
+export function productPurchaseHint(slug: string | undefined): ProductPurchaseHint | undefined {
+  return slug ? purchaseBySlug.get(normalize(slug)) : undefined;
+}

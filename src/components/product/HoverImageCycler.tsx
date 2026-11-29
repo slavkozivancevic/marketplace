@@ -267,8 +267,11 @@ export function HoverImageCycler({
         containerRef.current = el;
         touchContainerRef(el);
       }}
+      // `isolate`: its own stacking context, so the `z-10` shimmer covers the
+      // photograph only - never the card's brand chip, sale ribbon or wishlist
+      // button, which sit over this frame and must show while it loads.
       className={cn(
-        "relative overflow-hidden",
+        "relative isolate overflow-hidden",
         images.length > 1 && "cursor-grab",
         className,
       )}

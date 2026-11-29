@@ -24,7 +24,6 @@ export default async function MyProductLoadingPage() {
           placeholder crumbs otherwise. */}
       <ProductDetailLoadingHeader
         area="dashboard"
-        placeholderCrumbs
         baseCrumbs={[
           { name: tCrumbs("dashboard"), href: getPathname({ href: "/dashboard", locale }) },
           { name: tCrumbs("myProducts"), href: getPathname({ href: "/dashboard/my-products", locale }) },

@@ -1,5 +1,5 @@
-import { prisma } from "@/core/db/prisma";
-import { NotFoundError } from "@/features/common/errors/domainErrors";
+import { prisma, type TransactionClient } from "@/core/db/prisma";
+import { CategoryParentCycleError, NotFoundError } from "@/features/common/errors/domainErrors";
 import { assertNotInUse } from "@/features/common/db/assertNotInUse";
 import { revalidateCategoryCache } from "./cache";
 import { slugify } from "@/lib/utils";
@@ -541,6 +541,54 @@ export async function createCategory(data: CategoryMutationData) {
   return category;
 }
 
+/**
+ * Advisory-lock key for "the category tree is being re-parented". Any fixed
+ * bigint works; it only has to be the same for every caller.
+ */
+const CATEGORY_TREE_LOCK_KEY = 7_412_005;
+
+/**
+ * Refuses to make `parentId` the parent of `id` when `parentId` is `id` itself
+ * or anywhere below it. Nothing else stops it - no CHECK, no trigger, and the
+ * picker on the edit page is only a convenience - and the result is a loop in
+ * `parentId`: `buildTree` starts from roots only, so every category in the loop
+ * and everything under it silently drops out of the nav, department pages,
+ * the sitemap and browsing.
+ *
+ * Walks UP from the proposed parent with a recursive CTE. `UNION` (not
+ * `UNION ALL`) drops rows it has already produced, so the walk ends even if a
+ * loop is already in the data.
+ *
+ * Two moves can form a loop together while each one alone is fine: A under B
+ * and B under A, at the same time, each reading the tree before the other
+ * commits. A transaction-scoped advisory lock serialises re-parenting, and
+ * under READ COMMITTED the walk that runs after the lock sees what the earlier
+ * move committed. Row locks on the two chains would not do: the two moves take
+ * them in opposite orders and Postgres aborts one as a deadlock. Re-parenting
+ * is a rare admin edit, so one global lock costs nothing.
+ */
+async function assertParentNotInOwnSubtree(
+  tx: TransactionClient,
+  id: string,
+  parentId: string,
+): Promise<void> {
+  if (parentId === id) throw new CategoryParentCycleError();
+
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CATEGORY_TREE_LOCK_KEY}::bigint)`;
+
+  const [row] = await tx.$queryRaw<{ cycle: boolean }[]>`
+    WITH RECURSIVE ancestors(id, "parentId") AS (
+      SELECT id, "parentId" FROM "Category" WHERE id = ${parentId}
+      UNION
+      SELECT c.id, c."parentId"
+      FROM "Category" c
+      JOIN ancestors a ON c.id = a."parentId"
+    )
+    SELECT EXISTS (SELECT 1 FROM ancestors WHERE id = ${id}) AS cycle
+  `;
+  if (row?.cycle) throw new CategoryParentCycleError();
+}
+
 export async function updateCategory(id: string, data: CategoryMutationData) {
   const existing = await prisma.category.findUnique({
     where: { id },
@@ -553,11 +601,17 @@ export async function updateCategory(id: string, data: CategoryMutationData) {
   const oldByLocale = new Map(existing.translations.map((t) => [t.locale, t.name]));
   const searchableChanged = rows.some((r) => oldByLocale.get(r.locale) !== r.name);
 
+  const parentId = data.parentId ?? null;
+
   const category = await prisma.$transaction(async (tx) => {
+    if (parentId !== null && parentId !== existing.parentId) {
+      await assertParentNotInOwnSubtree(tx, id, parentId);
+    }
+
     await tx.category.update({
       where: { id },
       data: {
-        parentId: data.parentId ?? null,
+        parentId,
         imageUrl: data.imageUrl || null,
         order: data.order ?? 0,
         isActive: data.isActive ?? true,

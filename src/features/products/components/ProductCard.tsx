@@ -36,7 +36,7 @@ import { useMoney } from "@/lib/useMoney";
 import { useMarketListItem } from "@/providers/MarketProvider";
 import { MarketPriceNote } from "@/features/priceMarkets/components/MarketPriceNote";
 import { cn } from "@/lib/utils";
-import { rememberProductMediaCount } from "@/features/products/productPageHint";
+import { rememberProductHeader, rememberProductMediaCount, rememberProductPurchase } from "@/features/products/productPageHint";
 import { formatNumber, formatRating } from "@/lib/i18n/numbers";
 import { FreeShippingBadge } from "@/features/shipping/components/FreeShippingBadge";
 import { LinkPendingMark, pressCard, pressText } from "@/components/ui/pressable";
@@ -183,7 +183,7 @@ export function ProductCard({
   // The payload is viewer-neutral; this is the price for the viewer's market.
   const product = useMarketListItem(neutralProduct);
   // Stored per-currency amounts. No rate on the display path.
-  const { format, amount: moneyAmount } = useMoney();
+  const { format, formatOf, amount: moneyAmount } = useMoney();
   const locale = useLocale();
   const tCart = useTranslations("cart");
   const tProducts = useTranslations("products");
@@ -212,7 +212,37 @@ export function ProductCard({
       <Link
         href={{ pathname: "/products/[slug]", params: { slug: productSlug } }}
         className="block h-full"
-        onClick={() => rememberProductMediaCount(productSlug, product.mediaCount)}
+        onClick={() => {
+          rememberProductMediaCount(productSlug, product.mediaCount);
+          rememberProductHeader(productSlug, { title: localTitle, shortDescription: localShortDescription ?? null });
+          const was = moneyAmount(product.compareAtPriceMoney);
+          const now = moneyAmount(product.priceMoney);
+          const shipping = product.sellerShipping;
+          rememberProductPurchase(productSlug, {
+            brandName: product.brand ? localBrandName : null,
+            isBestseller: product.isBestseller,
+            price: format(product.priceMoney),
+            compareAt: isOnSale ? format(product.compareAtPriceMoney) : null,
+            discountPct: isOnSale && was > 0 ? Math.round(((was - now) / was) * 100) : null,
+            warrantyMonths: product.warrantyMonths,
+            freeDelivery: shipping.freeAlways
+              ? tProducts("freeDelivery")
+              : shipping.freeThresholdMoney
+                ? tProducts("freeDeliveryOver", { amount: formatOf(shipping.freeThresholdMoney) })
+                : null,
+            leadTime:
+              shipping.leadTimeMinDays != null && shipping.leadTimeMaxDays != null
+                ? { min: shipping.leadTimeMinDays, max: shipping.leadTimeMaxDays }
+                : null,
+            // A payload cached before `variantCount` existed lacks it; then the
+            // stock column decides (null with tracked availability = variants).
+            hasVariants:
+              typeof product.variantCount === "number"
+                ? product.variantCount > 0
+                : product.stock === null && product.availability !== "untracked",
+            stock: product.stock,
+          });
+        }}
       >
         <Card className={`h-full cursor-pointer transition-all duration-300 hover:shadow-lg hover:shadow-primary/5 hover:-translate-y-0.5 border-border/50 pt-0 pb-0 gap-0 flex flex-col ${pressCard}`}>
           <LinkPendingMark />

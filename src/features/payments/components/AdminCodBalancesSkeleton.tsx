@@ -1,11 +1,12 @@
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SKELETON_FILL_ROWS, SkeletonButton } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 
 /**
  * Admin COD-balances table layout + loading state. `AdminCodBalances.tsx`
- * imports the template from here so the two can never describe different
- * columns.
+ * imports the template and the header from here so the two can never describe
+ * different columns.
  *
  * 4 columns: organization | currency | owed | actions. This route's query is
  * a live DB aggregate (not `"use cache"`), so it is the slowest of the
@@ -15,54 +16,52 @@ export const COD_BALANCES_COLS =
   "grid grid-cols-[minmax(160px,2fr)_100px_150px_140px] items-center gap-4";
 
 /**
- * Full COD-balances table placeholder.
- *
- * One detail that differs from the other admin tables and must be kept: the
- * sticky header has NO `rounded-t-lg`.
+ * The table's header row - the real one, also rendered by <AdminCodBalances>.
+ * Unlike the other admin tables its sticky header has NO `rounded-t-lg`.
  */
-export function AdminCodBalancesSkeleton({ rows = 6 }: { rows?: number }) {
+export function AdminCodBalancesHeader() {
+  const t = useTranslations("adminCodBalances");
   return (
-    <TableScroll>
-      <div
-        role="row"
-        className={cn(
-          COD_BALANCES_COLS,
-          "border-b p-3 sticky top-0 z-10 bg-background min-w-fit",
-        )}
-      >
-        <HeaderCell className="w-20" />
-        <HeaderCell className="w-14" />
-        <HeaderCell className="w-10" align="end" />
-        <HeaderCell className="w-12" />
-      </div>
-      {Array.from({ length: rows }, (_, i) => (
-        <div
-          key={i}
-          role="row"
-          className={cn(COD_BALANCES_COLS, "border-b p-3 min-w-fit")}
-        >
-          {/* Row cells are `text-sm`; the tallest is the `size="sm"` settle
-              button (h-7), so a row is 28 + `p-3` = 52px. */}
-          <Skeleton className="h-3.5 w-32" />
-          <Skeleton className="h-3.5 w-10" />
-          <Skeleton className="h-3.5 w-20 ml-auto" />
-          <Skeleton className="h-7 w-16 rounded-lg" />
-        </div>
-      ))}
-    </TableScroll>
+    <div
+      role="row"
+      className={cn(COD_BALANCES_COLS, "border-b p-3 text-sm font-medium text-muted-foreground sticky top-0 z-10 bg-background min-w-fit")}
+    >
+      <div role="columnheader">{t("organization")}</div>
+      <div role="columnheader">{t("currency")}</div>
+      <div role="columnheader" className="text-right">{t("owed")}</div>
+      <div role="columnheader">{t("actions")}</div>
+    </div>
   );
 }
 
-function HeaderCell({
-  className,
-  align = "start",
-}: {
-  className?: string;
-  align?: "start" | "end";
-}) {
+/**
+ * Full COD-balances table placeholder. A row is the usual balance - the seller
+ * owes the commission it collected in cash - so it carries the "Settle" button
+ * (its real label, `size="sm"`, h-7) and no credit note: 28 + `p-3` = 52px.
+ * A credit row (the platform owes the seller) adds a note that wraps the
+ * actions cell; that is the data's, not knowable here.
+ */
+export function AdminCodBalancesSkeleton({ rows = SKELETON_FILL_ROWS }: { rows?: number }) {
+  const t = useTranslations("adminCodBalances");
   return (
-    <div className={cn("flex h-5 items-center", align === "end" && "justify-end")}>
-      <Skeleton className={cn("h-3.5", className)} />
-    </div>
+    <TableScroll>
+      <AdminCodBalancesHeader />
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} role="row" className={cn(COD_BALANCES_COLS, "border-b p-3 text-sm min-w-fit")}>
+          <div className="flex h-5 items-center">
+            <Skeleton className="h-3.5 w-32" />
+          </div>
+          <div className="flex h-5 items-center">
+            <Skeleton className="h-3.5 w-8" />
+          </div>
+          <div className="flex h-5 items-center justify-end">
+            <Skeleton className="h-3.5 w-16" />
+          </div>
+          <div className="flex items-center gap-2">
+            <SkeletonButton size="sm" label={t("settle")} />
+          </div>
+        </div>
+      ))}
+    </TableScroll>
   );
 }

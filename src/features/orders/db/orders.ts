@@ -198,7 +198,7 @@ export async function getUserOrdersPage({
           reason: true,
           resolutionNote: true,
           refundAmount: true,
-          items: { select: { orderItemId: true, quantity: true } },
+          items: { orderBy: { id: "asc" }, select: { orderItemId: true, quantity: true } },
         },
       })
     : [];

@@ -25,7 +25,7 @@ import type { Currency } from "@/lib/currency-config";
 import type { AdminCodBalanceItem } from "../db/payouts";
 import { settleCodBalanceAction, payOutCodCreditAction } from "../actions/codBalance";
 // Grid template is owned by the skeleton module so the two can never drift.
-import { COD_BALANCES_COLS as GRID } from "./AdminCodBalancesSkeleton";
+import { COD_BALANCES_COLS as GRID, AdminCodBalancesHeader } from "./AdminCodBalancesSkeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { TruncatedTooltip } from "@/components/TruncatedTooltip";
 
@@ -186,15 +186,7 @@ export function AdminCodBalances({ items }: { items: AdminCodBalanceItem[] }) {
 
   return (
     <TableScroll>
-      <div
-        role="row"
-        className={cn(GRID, "border-b p-3 text-sm font-medium text-muted-foreground sticky top-0 z-10 bg-background min-w-fit")}
-      >
-        <div role="columnheader">{t("organization")}</div>
-        <div role="columnheader">{t("currency")}</div>
-        <div role="columnheader" className="text-right">{t("owed")}</div>
-        <div role="columnheader">{t("actions")}</div>
-      </div>
+      <AdminCodBalancesHeader />
       {items.map((item) => (
         <div
           key={`${item.organizationId}-${item.currency}`}

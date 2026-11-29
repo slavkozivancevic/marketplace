@@ -100,7 +100,7 @@ export function OrgOrderDetailSkeleton() {
           <SummaryCard shape={shape} shortId={shortId} timeZone={timeZone} />
           {(shape.action.paymentReceived || shape.action.cancel) && <ActionCard shape={shape} />}
           {shape.shipment && <ShipmentCard shipment={shape.shipment} />}
-          {shape.returnsCount > 0 && <ReturnsCard count={shape.returnsCount} />}
+          {shape.returns.length > 0 && <ReturnsCard returns={shape.returns} money={money} />}
           {shape.ledger.length > 0 && <LedgerCard shape={shape} money={money} />}
           <ItemsCard shape={shape} money={money} />
           <BuyerCard shape={shape} />
@@ -253,22 +253,82 @@ function ShipmentCard({ shipment }: { shipment: NonNullable<OrgOrderDetailShape[
   );
 }
 
-/** Drawn from the count only - the list does not know a return's lines. */
-function ReturnsCard({ count }: { count: number }) {
+/**
+ * `SellerReturns` at rest (no reject note open): each return's badge, lines,
+ * reason and refund, and the buttons its status offers - their labels set how
+ * wide the left column is, so how the reason wraps.
+ */
+function ReturnsCard({ returns, money }: { returns: OrgOrderDetailShape["returns"]; money: (n: number) => string }) {
   const t = useTranslations("returns");
+  const statusLabel: Record<string, string> = {
+    REQUESTED: t("statusRequested"),
+    APPROVED: t("statusApproved"),
+    REJECTED: t("statusRejected"),
+    SHIPPED: t("statusShipped"),
+    REFUNDED: t("statusRefunded"),
+  };
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitleCopy icon>{t("sellerTitle")}</CardTitleCopy>
       </CardHeader>
       <CardContent className="space-y-0 text-sm">
-        {Array.from({ length: count }, (_, i) => (
-          <div key={i}>
-            {i > 0 && <Separator className="my-3" />}
-            <div className="flex flex-col gap-1">
-              <BadgeSlot className="w-fit text-[10px]" label={t("statusRequested")} />
-              <div className="flex h-4 items-center">
-                <Skeleton className="h-3 w-40" />
+        {returns.map((r, index) => (
+          <div key={index}>
+            {index > 0 && <Separator className="my-3" />}
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-1 min-w-0">
+                <BadgeSlot className="w-fit text-[10px]" label={statusLabel[r.status] ?? r.status} />
+                <ul className="space-y-0.5 text-xs">
+                  {r.lines.map((line, j) => {
+                    const qty = ` × ${line.quantity}`;
+                    return (
+                      <li key={j}>
+                        <div>
+                          <span className="block truncate">
+                            <SkeletonCopy>
+                              {line.title}
+                              {line.variantLabel ? "" : qty}
+                            </SkeletonCopy>
+                          </span>
+                          {line.variantLabel && (
+                            <span className="block truncate">
+                              <SkeletonCopy>
+                                {line.variantLabel}
+                                {qty}
+                              </SkeletonCopy>
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {r.reason && (
+                  <span className="text-xs">
+                    <SkeletonCopy>
+                      {t("reasonLabel")}: {r.reason}
+                    </SkeletonCopy>
+                  </span>
+                )}
+                {r.status === "REFUNDED" && r.refundAmount != null && (
+                  <span className="text-xs">
+                    <SkeletonCopy>
+                      {t("refunded")}: {money(r.refundAmount)}
+                    </SkeletonCopy>
+                  </span>
+                )}
+              </div>
+              <div className="shrink-0 flex gap-2">
+                {r.status === "REQUESTED" && (
+                  <>
+                    <ButtonSlot className="gap-1.5" label={t("approve")} iconClass="size-3.5" />
+                    <ButtonSlot className="gap-1.5" label={t("reject")} iconClass="size-3.5" />
+                  </>
+                )}
+                {r.status === "SHIPPED" && (
+                  <ButtonSlot className="gap-1.5" label={t("markRefunded")} iconClass="size-3.5" />
+                )}
               </div>
             </div>
           </div>
@@ -312,7 +372,10 @@ function LedgerCard({ shape, money }: { shape: OrgOrderDetailShape; money: (n: n
                       label={tx.type === "FEE" && tx.amount < 0 ? t("txType.feeCredit") : (typeLabel[tx.type] ?? tx.type)}
                     />
                     <span className="text-xs inline-flex items-center gap-1">
-                      <Skeleton className="h-3 w-3 shrink-0 rounded-sm" />
+                      {/* No shrink-0: the real icon is a plain svg that gives
+                          way when this row is squeezed (6.5px at 390px), and
+                          the label wraps in the room that leaves. */}
+                      <Skeleton className="h-3 w-3 rounded-sm" />
                       <SkeletonCopy>{tx.provider === "COD" ? t("cashOnDelivery") : t("card")}</SkeletonCopy>
                     </span>
                     {payoutOrFee && tx.refundState === "full" && (
@@ -385,21 +448,24 @@ function ItemsCard({ shape, money }: { shape: OrgOrderDetailShape; money: (n: nu
             <div className="flex gap-4 items-center">
               <Skeleton className="h-14 w-14 shrink-0 rounded border" />
               <div className="flex-1 min-w-0">
+                {/* The title truncates to one line, so a bar of its height. */}
                 <div className="flex h-5 items-center">
                   <Skeleton className="h-3.5 w-1/2" />
                 </div>
                 {item.subline && (
-                  <div className="flex h-4 items-center">
-                    <Skeleton className="h-3 w-1/4" />
-                  </div>
+                  <p className="text-xs">
+                    <SkeletonCopy>{item.subline}</SkeletonCopy>
+                  </p>
                 )}
-                <div className="flex h-4 items-center">
-                  <Skeleton className="h-3 w-20" />
-                </div>
+                <p className="text-xs">
+                  <SkeletonCopy>
+                    {money(item.price)} × {item.quantity}
+                  </SkeletonCopy>
+                </p>
               </div>
-              <div className="flex h-5 items-center shrink-0">
-                <Skeleton className="h-3.5 w-14" />
-              </div>
+              <p className="font-semibold text-sm shrink-0">
+                <SkeletonCopy>{money(item.price * item.quantity)}</SkeletonCopy>
+              </p>
             </div>
           </div>
         ))}
@@ -569,9 +635,9 @@ const DEFAULT_SHAPE: OrgOrderDetailShape = {
   canManage: true,
   action: { paymentReceived: false, cancel: true },
   shipment: { shippedAt: null, deliveredAt: null, carrier: null, trackingNumber: null },
-  returnsCount: 0,
+  returns: [],
   ledger: [],
-  items: [{ subline: false }],
+  items: [{ subline: null, price: 4020, quantity: 1 }],
   isCod: true,
   isCancelled: false,
   discountAmount: 0,

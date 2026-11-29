@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslations } from "next-intl";
+import { Skeleton, SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 
 /**
@@ -33,26 +34,11 @@ export function ReviewSkeletonRow() {
   );
 }
 
-/** Full reviews table placeholder, header included. */
-export function ReviewTableSkeleton({ rows = 10 }: { rows?: number }) {
+/** Full reviews table placeholder, header included. The rows fill the table. */
+export function ReviewTableSkeleton({ rows = SKELETON_FILL_ROWS }: { rows?: number }) {
   return (
     <TableScroll>
-      {/* Header is `p-3` (rows are `px-3 py-2.5`) - they really do differ. */}
-      <div
-        role="row"
-        className={cn(
-          REVIEW_COLS,
-          "border-b p-3 shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
-        )}
-      >
-        <HeaderCell className="w-16" />
-        <HeaderCell className="w-12" />
-        <HeaderCell className="w-12" />
-        <HeaderCell className="w-16" />
-        <HeaderCell className="w-12" align="center" />
-        <HeaderCell className="w-10" />
-        <HeaderCell className="w-12" align="end" cellClassName="pr-2" />
-      </div>
+      <ReviewTableHeader />
       {Array.from({ length: rows }, (_, i) => (
         <ReviewSkeletonRow key={i} />
       ))}
@@ -60,25 +46,22 @@ export function ReviewTableSkeleton({ rows = 10 }: { rows?: number }) {
   );
 }
 
-function HeaderCell({
-  className,
-  align = "start",
-  cellClassName,
-}: {
-  className?: string;
-  align?: "start" | "center" | "end";
-  cellClassName?: string;
-}) {
+/**
+ * The table's header row - the real one, also rendered by <ReviewsView>, so
+ * the loading table's header IS the loaded one. It is `p-3` where the rows
+ * are `px-3 py-2.5` - they really do differ.
+ */
+export function ReviewTableHeader() {
+  const t = useTranslations("admin.reviews");
   return (
-    <div
-      className={cn(
-        "flex h-5 items-center",
-        align === "center" && "justify-center",
-        align === "end" && "justify-end",
-        cellClassName,
-      )}
-    >
-      <Skeleton className={cn("h-3.5", className)} />
+    <div role="row" className={cn(REVIEW_COLS, "border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit")}>
+      <div role="columnheader">{t("colProduct")}</div>
+      <div role="columnheader">{t("colAuthor")}</div>
+      <div role="columnheader">{t("colRating")}</div>
+      <div role="columnheader">{t("colComment")}</div>
+      <div role="columnheader" className="text-center">{t("colStatus")}</div>
+      <div role="columnheader">{t("colDate")}</div>
+      <div role="columnheader" className="text-right pr-2">{t("colActions")}</div>
     </div>
   );
 }

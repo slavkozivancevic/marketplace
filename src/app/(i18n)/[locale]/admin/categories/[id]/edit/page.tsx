@@ -19,6 +19,7 @@ import {
   getCategoryName,
   type CategoryTranslations,
 } from "@/features/categories/utils/translations";
+import { collectDescendantIds } from "@/features/categories/utils/descendants";
 
 export default async function EditCategoryPage({
   params,
@@ -49,9 +50,11 @@ export default async function EditCategoryPage({
     },
   ];
 
-  // Exclude the category itself (and its descendants ideally) from parent options
+  // Exclude the category itself and its whole subtree: picking one of its own
+  // subcategories as the parent closes a loop. The server refuses it too.
+  const ownSubtree = collectDescendantIds(id, allCategories);
   const parentOptions = allCategories
-    .filter((c) => c.id !== id)
+    .filter((c) => c.id !== id && !ownSubtree.has(c.id))
     .map((c) => ({ id: c.id, parentId: c.parentId, translations: c.translations }));
 
   // Pull the default-locale row for the canonical form fields and build a

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { productMediaCountHint, rememberProductMediaCount } from "./productPageHint";
+import {
+  productMediaCountHint,
+  productPurchaseHint,
+  rememberProductMediaCount,
+  rememberProductPurchase,
+  type ProductPurchaseHint,
+} from "./productPageHint";
 
 describe("productPageHint", () => {
   it("returns the count recorded for a slug", () => {
@@ -17,5 +23,24 @@ describe("productPageHint", () => {
     expect(productMediaCountHint("no-count")).toBeUndefined();
     expect(productMediaCountHint("never-seen")).toBeUndefined();
     expect(productMediaCountHint(undefined)).toBeUndefined();
+  });
+
+  it("keeps the purchase-card facts per slug, decoded", () => {
+    const hint: ProductPurchaseHint = {
+      brandName: null,
+      isBestseller: true,
+      price: "$15.07",
+      compareAt: null,
+      discountPct: null,
+      warrantyMonths: 12,
+      freeDelivery: null,
+      leadTime: null,
+      hasVariants: false,
+      stock: 7,
+    };
+    rememberProductPurchase("termos-boca", hint);
+    expect(productPurchaseHint(encodeURIComponent("termos-boca"))).toEqual(hint);
+    expect(productPurchaseHint("never-seen")).toBeUndefined();
+    expect(productPurchaseHint(undefined)).toBeUndefined();
   });
 });

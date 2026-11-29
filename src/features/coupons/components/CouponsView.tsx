@@ -30,7 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 // Grid template + row placeholder are owned by the skeleton module so the real
 // table and its loading state can never describe different columns.
-import { COUPON_COLS as GRID, CouponSkeletonRow as SkeletonRow } from "./CouponTableSkeleton";
+import { COUPON_COLS as GRID, CouponSkeletonRow as SkeletonRow, CouponTableHeader } from "./CouponTableSkeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ActionButton } from "@/components/ActionButton";
 import { useRouter, usePathname } from "@/i18n/navigation";
@@ -319,18 +319,7 @@ export function CouponsView() {
       refetchOnMount: "always",
     });
 
-  const Header = (
-    <div role="row" className={cn(GRID, "border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit")}>
-      <div role="columnheader">{t("table.code")}</div>
-      <div role="columnheader">{t("table.discount")}</div>
-      <div role="columnheader">{t("table.minOrder")}</div>
-      <div role="columnheader">{t("table.usage")}</div>
-      <div role="columnheader">{t("table.perUser")}</div>
-      <div role="columnheader">{t("table.expires")}</div>
-      <div role="columnheader">{t("table.status")}</div>
-      <div role="columnheader" className="text-right pr-2">{t("table.actions")}</div>
-    </div>
-  );
+  const Header = <CouponTableHeader />;
 
   // Mirrors what Radix would auto-render from the matched SelectItem - needed
   // once the trigger overrides SelectValue's children to add `truncate`.

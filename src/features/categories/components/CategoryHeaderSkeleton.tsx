@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils";
 import { routing } from "@/i18n/routing";
 import {
   Skeleton,
-  SkeletonBreadcrumbs,
   SkeletonButton,
   SkeletonPageHeader,
+  SkeletonTrail,
 } from "@/components/ui/skeleton";
 import { findCategoryBySlug } from "@/features/categories/utils/findBySlug";
 import { useStorefrontCategoryTree } from "./StorefrontCategoryTree";
@@ -59,7 +59,7 @@ export function CategoryHeaderSkeleton() {
 
   return (
     <div className="shrink-0 px-6 pt-2 pb-3 sticky-header-bg">
-      <SkeletonBreadcrumbs segments={3} />
+      <SkeletonTrail items={[tCrumbs("home"), tCrumbs("products"), { pending: tCrumbs("products") }]} />
       <SkeletonPageHeader
         titleWidth="w-56"
         descriptionWidth="w-[32rem] max-w-full"

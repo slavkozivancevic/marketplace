@@ -13,29 +13,16 @@ import { ActionButton } from "@/components/ActionButton";
 import { deleteTagAction, duplicateTagAction } from "../actions/tags";
 import type { TagListItem } from "../db/tags";
 import { getTagName, getTagSlug } from "../utils/translations";
-import { TAG_COLS } from "./TagTableSkeleton";
+import { TAG_COLS, TagTableHeader } from "./TagTableSkeleton";
+import { tagShapeKey, type TagFormShape } from "./TagFormSkeleton";
+import { setRouteShape } from "@/lib/navigation/routeShape";
+import { DEFAULT_LOCALE } from "@/i18n/config";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/IconButton";
 
 // Column layout (name | slug | products | actions) is owned by the skeleton
 // module so the two can never drift.
 const COLS = TAG_COLS;
-
-function TagTableHeader() {
-  const t = useTranslations();
-  return (
-    <div
-      role="row"
-      className="grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground bg-background rounded-t-lg sticky top-0 z-10 min-w-fit"
-      style={{ gridTemplateColumns: COLS }}
-    >
-      <div role="columnheader">{t("tags.name")}</div>
-      <div role="columnheader">{t("tags.slug")}</div>
-      <div role="columnheader" className="text-right">{t("tags.products")}</div>
-      <div role="columnheader" className="text-right pr-2.5">{t("tags.actions")}</div>
-    </div>
-  );
-}
 
 function TagTableRow({
   tag,
@@ -199,6 +186,13 @@ export function AdminTagsPage({ tags }: { tags: TagListItem[] }) {
 
   const handleEdit = (id: string) => {
     setEditingId(id);
+    const tag = tags.find((tg) => tg.id === id);
+    if (tag) {
+      const shape: TagFormShape = {
+        translated: tag.translations.filter((tr) => tr.locale !== DEFAULT_LOCALE && tr.name).map((tr) => tr.locale),
+      };
+      setRouteShape(tagShapeKey(id), shape);
+    }
     startNavigate(() => router.push(`/${locale}/admin/tags/${id}/edit`));
   };
 

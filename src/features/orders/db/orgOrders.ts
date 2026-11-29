@@ -277,11 +277,19 @@ export async function getOrgOrdersPage({
   // SHIPPED) so the seller list can show a "return in progress" hint.
   const pageOrderIds = rows.map((o) => o.id);
   // Every status, not only the active ones: the detail page lists all of this
-  // seller's returns, so `detailShape` needs the count.
+  // seller's returns, in `getOrgOrderReturns`' order and with its lines, so
+  // `detailShape` draws the same card.
   const orgReturns = pageOrderIds.length
     ? await prisma.return.findMany({
         where: { orderId: { in: pageOrderIds }, organizationId },
-        select: { orderId: true, status: true },
+        orderBy: { createdAt: "desc" },
+        select: {
+          orderId: true,
+          status: true,
+          reason: true,
+          refundAmount: true,
+          items: { orderBy: { id: "asc" }, select: { orderItemId: true, quantity: true } },
+        },
       })
     : [];
   const activeReturnStatuses: ReturnStatus[] = [
@@ -292,8 +300,6 @@ export async function getOrgOrdersPage({
   const ordersWithActiveReturn = new Set(
     orgReturns.filter((r) => activeReturnStatuses.includes(r.status)).map((r) => r.orderId),
   );
-  const returnsByOrder = new Map<string, number>();
-  for (const r of orgReturns) returnsByOrder.set(r.orderId, (returnsByOrder.get(r.orderId) ?? 0) + 1);
 
   // What THIS seller has had refunded on each of these orders. The row's refund
   // badge is about the seller's own goods, never the order's payment axis - in a
@@ -350,7 +356,7 @@ export async function getOrgOrdersPage({
               organizationId,
               orgSubtotal,
               hasActiveReturn,
-              returnsCount: returnsByOrder.get(order.id) ?? 0,
+              returns: orgReturns.filter((r) => r.orderId === order.id),
               canManage,
             })
           : null,

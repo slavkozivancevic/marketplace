@@ -147,6 +147,26 @@ export class InUseError extends Error {
 }
 
 /**
+ * A category was given itself, or one of its own subcategories, as its parent.
+ * Saving it would close a loop in `parentId`, and the whole loop with
+ * everything under it would vanish from the storefront tree. See
+ * `assertParentNotInOwnSubtree`.
+ */
+export class CategoryParentCycleError extends Error {
+  readonly i18n: ErrorI18n;
+  constructor(arg: string | ErrorI18n = "Category parent would create a cycle") {
+    const { i18n, message } = normalizeI18n(
+      arg,
+      "categoryParentCycle",
+      "Category parent would create a cycle",
+    );
+    super(message);
+    this.i18n = i18n;
+    this.name = "CategoryParentCycleError";
+  }
+}
+
+/**
  * A write would exceed a fixed per-entity limit (e.g. price rules per product).
  * Thrown by the db layer so a write that skips the form still cannot pass it.
  */
