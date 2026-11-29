@@ -15,6 +15,7 @@ import { useActiveOrgId, useOrgScopedGet } from "@/features/organizations/compon
 import { isOrgChangedError } from "@/features/organizations/orgScope";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { pressText } from "@/components/ui/pressable";
+import { SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 
 function buildFetcher(filters: OrgOrderFilters, get: ReturnType<typeof useOrgScopedGet>) {
   return async ({
@@ -72,7 +73,7 @@ export function OrgOrdersList({
     return (
       <TableScroll>
         <OrgOrderTableHeader />
-        {Array.from({ length: 8 }).map((_, i) => (
+        {Array.from({ length: SKELETON_FILL_ROWS }).map((_, i) => (
           <OrderSkeletonRow key={i} cols={COL} withBuyer />
         ))}
       </TableScroll>

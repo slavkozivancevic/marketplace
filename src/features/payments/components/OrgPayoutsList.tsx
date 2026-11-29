@@ -12,6 +12,7 @@ import { OrgPayoutSkeletonRow, OrgPayoutTableHeader } from "./OrgPayoutTableSkel
 import { useActiveOrgId, useOrgScopedGet } from "@/features/organizations/components/ActiveOrgContext";
 import { isOrgChangedError } from "@/features/organizations/orgScope";
 import { TableScroll } from "@/components/ui/table-scroll";
+import { SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 
 function buildFetcher(filters: OrgPayoutFilters, get: ReturnType<typeof useOrgScopedGet>) {
   return async ({
@@ -60,7 +61,7 @@ export function OrgPayoutsList({
     return (
       <TableScroll>
         <OrgPayoutTableHeader />
-        {Array.from({ length: 8 }).map((_, i) => (
+        {Array.from({ length: SKELETON_FILL_ROWS }).map((_, i) => (
           <OrgPayoutSkeletonRow key={i} />
         ))}
       </TableScroll>

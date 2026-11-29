@@ -40,6 +40,7 @@ import { moderateReviewAction } from "../actions/reviews";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/IconButton";
 import { TruncatedTooltip } from "@/components/TruncatedTooltip";
+import { SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 
 const ALL = "__all__";
 
@@ -335,7 +336,7 @@ export function ReviewsView({ counts }: { counts: Record<ReviewStatus, number> }
     body = (
       <TableScroll>
         {Header}
-        {Array.from({ length: 10 }).map((_, i) => <SkeletonRow key={i} />)}
+        {Array.from({ length: SKELETON_FILL_ROWS }).map((_, i) => <SkeletonRow key={i} />)}
       </TableScroll>
     );
   } else if (items.length === 0) {

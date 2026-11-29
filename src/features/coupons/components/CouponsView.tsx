@@ -42,6 +42,7 @@ import { IconButton } from "@/components/IconButton";
 import { parseMoney } from "@/lib/money";
 import { setRouteShape } from "@/lib/navigation/routeShape";
 import { couponShapeKey, type CouponFormShape } from "./CouponFormSkeleton";
+import { SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 
 const ALL = "__all__";
 
@@ -380,7 +381,7 @@ export function CouponsView() {
     body = (
       <TableScroll>
         {Header}
-        {Array.from({ length: 10 }).map((_, i) => <SkeletonRow key={i} />)}
+        {Array.from({ length: SKELETON_FILL_ROWS }).map((_, i) => <SkeletonRow key={i} />)}
       </TableScroll>
     );
   } else if (items.length === 0) {
