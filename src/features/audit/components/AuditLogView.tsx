@@ -37,6 +37,7 @@ import {
 // table and its loading state can never describe different columns.
 import { AUDIT_COLS as GRID, AuditSkeletonRow as SkeletonRow, AuditTableHeader } from "./AuditTableSkeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
+import { SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 
 // Radix Select can't use an empty-string item value, so "all" is the sentinel.
 const ALL = "__all__";
@@ -323,7 +324,7 @@ export function AuditLogView({
     body = (
       <TableScroll>
         {Header}
-        {Array.from({ length: 10 }).map((_, i) => <SkeletonRow key={i} />)}
+        {Array.from({ length: SKELETON_FILL_ROWS }).map((_, i) => <SkeletonRow key={i} />)}
       </TableScroll>
     );
   } else if (items.length === 0) {

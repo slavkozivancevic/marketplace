@@ -14,6 +14,7 @@ import type { InfinitePage } from "@/components/infinite/useInfiniteVirtualList"
 import type { AdminProductFilters } from "@/lib/query/searchParams";
 import { useCurrencyStore, getCurrentRate } from "@/store/currency";
 import { TableScroll } from "@/components/ui/table-scroll";
+import { SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 
 function buildFetcher(filters: AdminProductFilters) {
   return async ({
@@ -94,7 +95,7 @@ export function AdminProductsList({
     return (
       <TableScroll>
         <ProductTableHeader showActions showCreatedBy />
-        {Array.from({ length: 8 }).map((_, i) => (
+        {Array.from({ length: SKELETON_FILL_ROWS }).map((_, i) => (
           <ProductTableSkeletonRow key={i} showActions showCreatedBy />
         ))}
       </TableScroll>

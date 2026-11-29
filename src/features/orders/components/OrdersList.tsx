@@ -15,6 +15,7 @@ import type { InfinitePage } from "@/components/infinite/useInfiniteVirtualList"
 import type { OrderFilters } from "@/lib/query/searchParams";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { pressText } from "@/components/ui/pressable";
+import { SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 
 function buildFetcher(filters: OrderFilters) {
   return async ({
@@ -69,7 +70,7 @@ export function OrdersList({
     return (
       <TableScroll>
         <OrderTableHeader />
-        {Array.from({ length: 8 }).map((_, i) => (
+        {Array.from({ length: SKELETON_FILL_ROWS }).map((_, i) => (
           <OrderSkeletonRow key={i} />
         ))}
       </TableScroll>
