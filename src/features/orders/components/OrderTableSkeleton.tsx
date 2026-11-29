@@ -1,6 +1,9 @@
 import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslations } from "next-intl";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton, SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
+import { orderStatusKey } from "../statusBadge";
 
 /**
  * Order table layouts + loading states for BOTH order lists, kept in one place
@@ -21,26 +24,6 @@ export const ORDER_COLS =
 export const ORG_ORDER_COLS =
   "grid-cols-[100px_100px_80px_minmax(180px,2fr)_140px_120px_230px]";
 
-function HeaderCell({
-  className,
-  align = "start",
-}: {
-  className?: string;
-  align?: "start" | "center" | "end";
-}) {
-  return (
-    <div
-      className={cn(
-        "flex h-5 items-center",
-        align === "center" && "justify-center",
-        align === "end" && "justify-end",
-      )}
-    >
-      <Skeleton className={cn("h-3.5", className)} />
-    </div>
-  );
-}
-
 /**
  * One placeholder row. The tallest cell is the status <Badge> (h-5), so the row
  * is 20 + `p-3` = 44px, matching the real row.
@@ -52,6 +35,7 @@ export function OrderSkeletonRow({
   cols?: string;
   withBuyer?: boolean;
 } = {}) {
+  const t = useTranslations(withBuyer ? "orgOrders" : "orders");
   return (
     <div
       role="row"
@@ -63,42 +47,65 @@ export function OrderSkeletonRow({
       <Skeleton className="h-4 w-40" />
       {withBuyer && <Skeleton className="h-4 w-24" />}
       <Skeleton className="h-4 w-16 ml-auto" />
-      <Skeleton className="h-5 w-20 rounded-4xl mx-auto" />
+      {/* Status: the payment-method icon (14px) beside the status <Badge>,
+          centred together, `gap-1.5`. The badge is the steady state - a
+          completed order - its real label transparent, so it is that width. */}
+      <div className="flex items-center justify-center gap-1.5">
+        <Skeleton className="size-3.5 shrink-0" />
+        <Badge className="animate-pulse bg-muted text-transparent">{t(orderStatusKey("COMPLETED"))}</Badge>
+      </div>
     </div>
   );
 }
 
-function OrderSkeletonHeader({
-  cols,
-  withBuyer,
-}: {
-  cols: string;
-  withBuyer: boolean;
-}) {
+/**
+ * The buyer list's header row - the real one, also rendered by <OrdersList>,
+ * so the loading table's header IS the loaded one.
+ */
+export function OrderTableHeader() {
+  const t = useTranslations();
   return (
     <div
       role="row"
       className={cn(
-        "grid items-center gap-4 border-b p-3 shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
-        cols,
+        "grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
+        ORDER_COLS,
       )}
     >
-      <HeaderCell className="w-14" />
-      <HeaderCell className="w-10" />
-      <HeaderCell className="w-8" />
-      <HeaderCell className="w-12" />
-      {withBuyer && <HeaderCell className="w-12" />}
-      <HeaderCell className="w-12" align="end" />
-      <HeaderCell className="w-12" align="center" />
+      <div role="columnheader">{t("orders.orderId")}</div>
+      <div role="columnheader">{t("orders.date")}</div>
+      <div role="columnheader">{t("orders.time")}</div>
+      <div role="columnheader">{t("orders.items")}</div>
+      <div role="columnheader" className="text-right">{t("orders.yourTotal")}</div>
+      <div role="columnheader" className="text-center">{t("orders.status")}</div>
     </div>
   );
 }
 
-/** Full buyer-orders table placeholder. */
-export function OrderTableSkeleton({ rows = 8 }: { rows?: number }) {
+/** The seller list's header row - the real one, also rendered by <OrgOrdersList>. */
+export function OrgOrderTableHeader() {
+  const t = useTranslations("orgOrders");
+  return (
+    <div
+      role="row"
+      className={`grid ${ORG_ORDER_COLS} items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit`}
+    >
+      <div role="columnheader">{t("orderId")}</div>
+      <div role="columnheader">{t("date")}</div>
+      <div role="columnheader">{t("time")}</div>
+      <div role="columnheader">{t("items")}</div>
+      <div role="columnheader">{t("buyer")}</div>
+      <div role="columnheader" className="text-right">{t("subtotal")}</div>
+      <div role="columnheader" className="text-center">{t("status")}</div>
+    </div>
+  );
+}
+
+/** Full buyer-orders table placeholder. The rows fill the table. */
+export function OrderTableSkeleton({ rows = SKELETON_FILL_ROWS }: { rows?: number }) {
   return (
     <TableScroll>
-      <OrderSkeletonHeader cols={ORDER_COLS} withBuyer={false} />
+      <OrderTableHeader />
       {Array.from({ length: rows }, (_, i) => (
         <OrderSkeletonRow key={i} />
       ))}
@@ -106,11 +113,11 @@ export function OrderTableSkeleton({ rows = 8 }: { rows?: number }) {
   );
 }
 
-/** Full seller-org-orders table placeholder. */
-export function OrgOrderTableSkeleton({ rows = 8 }: { rows?: number }) {
+/** Full seller-org-orders table placeholder. The rows fill the table. */
+export function OrgOrderTableSkeleton({ rows = SKELETON_FILL_ROWS }: { rows?: number }) {
   return (
     <TableScroll>
-      <OrderSkeletonHeader cols={ORG_ORDER_COLS} withBuyer />
+      <OrgOrderTableHeader />
       {Array.from({ length: rows }, (_, i) => (
         <OrderSkeletonRow key={i} cols={ORG_ORDER_COLS} withBuyer />
       ))}

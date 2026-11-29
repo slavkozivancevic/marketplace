@@ -13,7 +13,11 @@ import {
 } from "@/components/ui/skeleton";
 
 /** What the brands list hands an edit's skeleton: each locale's description. */
-export type BrandFormShape = { descriptions: Record<string, string | null> };
+export type BrandFormShape = {
+  descriptions: Record<string, string | null>;
+  /** The translations (not the default locale) that have a slug: those show "Available". */
+  slugs: string[];
+};
 
 export function brandShapeKey(brandId: string): string {
   return `brand:${brandId}`;
@@ -46,9 +50,20 @@ export function BrandFormSkeleton({
       <SkeletonLocaleSections
         radius="lg"
         fields={["input", "slug", "textarea"]}
-        labelWidths={["w-20", "w-12", "w-24"]}
+        labels={[t("brandName"), t("slug"), t("description")]}
+        required={[true, false, false]}
+        descriptions={[undefined, t("slugDesc"), undefined]}
         mode={mode}
-        textareas={shape ? skeletonLocaleTextareas(shape.descriptions, t("descPlaceholder"), 3) : undefined}
+        translationSlugAvailable={shape ? shape.slugs : true}
+        // A new brand's boxes hold only the placeholder, which still sizes the
+        // box (it wraps on a phone). An edit opened by URL has no texts to go by.
+        textareas={
+          shape
+            ? skeletonLocaleTextareas(shape.descriptions, t("descPlaceholder"), 3)
+            : mode === "create"
+              ? skeletonLocaleTextareas({}, t("descPlaceholder"), 3)
+              : undefined
+        }
       />
 
       {/* Logo & backdrop */}

@@ -17,7 +17,7 @@ import {
 import type { AttributeListItem } from "../db/attributes";
 import { getAttributeLabel } from "../utils/translations";
 import { TruncatedTooltip } from "@/components/TruncatedTooltip";
-import { ATTRIBUTE_COLS } from "./AttributeTableSkeleton";
+import { ATTRIBUTE_COLS, AttributeTableHeader } from "./AttributeTableSkeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/IconButton";
 import { setRouteShape } from "@/lib/navigation/routeShape";
@@ -138,17 +138,7 @@ export function AdminAttributesPage({
         </Alert>
       ) : (
         <TableScroll locked={isPending || isNavigating || isDuplicating}>
-          {/* Header */}
-          <div
-            className="grid items-center gap-3 border-b p-3 text-xs font-medium text-muted-foreground bg-background sticky top-0 z-10 min-w-fit"
-            style={{ gridTemplateColumns: GRID }}
-          >
-            <div>{t("label")}</div>
-            <div>{t("key")}</div>
-            <div className="text-center">{t("type")}</div>
-            <div className="text-right">{t("usage")}</div>
-            <div className="text-right pr-2.5">{t("actions")}</div>
-          </div>
+          <AttributeTableHeader />
 
           {filtered.map((row) => (
             <div

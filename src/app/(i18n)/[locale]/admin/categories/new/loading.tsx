@@ -1,16 +1,27 @@
-import { Link } from "@/i18n/navigation";
-import { getTranslations } from "next-intl/server";
+import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { Link, getPathname } from "@/i18n/navigation";
+import { getTranslations, getLocale } from "next-intl/server";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import { SkeletonBreadcrumbs } from "@/components/ui/skeleton";
 import { CategoryFormSkeleton } from "@/features/categories/components/CategoryFormSkeleton";
 
 export default async function NewCategoryLoadingPage() {
+  const tCrumbs = await getTranslations("breadcrumbs");
+  const locale = await getLocale();
   const t = await getTranslations("adminCategories");
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="shrink-0 px-6 pt-2 sticky-header-bg">
-        <SkeletonBreadcrumbs segments={3} />
+        {/* The trail is static copy, so it is the real one: bars of guessed
+            widths put every chevron in the wrong place and never wrapped. */}
+        <Breadcrumbs
+          items={[
+            { name: tCrumbs("admin"), href: getPathname({ href: "/admin", locale }) },
+            { name: tCrumbs("adminCategories"), href: getPathname({ href: "/admin/categories", locale }) },
+            { name: tCrumbs("newCategory"), href: getPathname({ href: "/admin/categories", locale }) },
+          ]}
+          seo={false}
+        />
         <PageHeader title={t("createTitle")} description={t("createDesc")}>
           <Button asChild variant="outline">
             <Link href="/admin/categories">{t("back")}</Link>

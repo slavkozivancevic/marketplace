@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
 import { useInfiniteVirtualList } from "@/components/infinite/useInfiniteVirtualList";
 import type { InfinitePage } from "@/components/infinite/useInfiniteVirtualList";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -9,7 +8,7 @@ import { LIST_PAGE_SIZE } from "@/constants/queryConstants";
 import type { OrgPayoutListItem } from "../db/payouts";
 import type { OrgPayoutFilters } from "@/lib/query/searchParams";
 import { OrgPayoutTableRow } from "./OrgPayoutTableRow";
-import { OrgPayoutSkeletonRow, PAYOUT_COL } from "./OrgPayoutTableSkeleton";
+import { OrgPayoutSkeletonRow, OrgPayoutTableHeader } from "./OrgPayoutTableSkeleton";
 import { useActiveOrgId, useOrgScopedGet } from "@/features/organizations/components/ActiveOrgContext";
 import { isOrgChangedError } from "@/features/organizations/orgScope";
 import { TableScroll } from "@/components/ui/table-scroll";
@@ -30,24 +29,6 @@ function buildFetcher(filters: OrgPayoutFilters, get: ReturnType<typeof useOrgSc
     if (filters.refunded.length > 0) params.set("refunded", filters.refunded.join(","));
     return get(`/api/dashboard/payouts?${params.toString()}`);
   };
-}
-
-function PayoutTableHeader({ t }: { t: ReturnType<typeof useTranslations> }) {
-  return (
-    <div
-      role="row"
-      className={cn(
-        "grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
-        PAYOUT_COL,
-      )}
-    >
-      <div role="columnheader">{t("orderShort")}</div>
-      <div role="columnheader">{t("date")}</div>
-      <div role="columnheader">{t("time")}</div>
-      <div role="columnheader" className="text-right">{t("amount")}</div>
-      <div role="columnheader" className="text-center">{t("status")}</div>
-    </div>
-  );
 }
 
 export function OrgPayoutsList({
@@ -78,7 +59,7 @@ export function OrgPayoutsList({
   if (query.status === "pending" || isOrgChangedError(query.error)) {
     return (
       <TableScroll>
-        <PayoutTableHeader t={t} />
+        <OrgPayoutTableHeader />
         {Array.from({ length: 8 }).map((_, i) => (
           <OrgPayoutSkeletonRow key={i} />
         ))}
@@ -110,7 +91,7 @@ export function OrgPayoutsList({
   if (!query.hasNextPage) {
     return (
       <TableScroll ref={parentRef} locked={isPlaceholderData}>
-        <PayoutTableHeader t={t} />
+        <OrgPayoutTableHeader />
         {items.map((payout) => (
           <OrgPayoutTableRow key={payout.id} payout={payout} />
         ))}
@@ -121,7 +102,7 @@ export function OrgPayoutsList({
   // Large dataset - virtualized, auto-fetches the next page near the tail.
   return (
     <TableScroll ref={parentRef} locked={isPlaceholderData}>
-      <PayoutTableHeader t={t} />
+      <OrgPayoutTableHeader />
       <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
         {virtualizer.getVirtualItems().map((vRow) => {
           const style = {

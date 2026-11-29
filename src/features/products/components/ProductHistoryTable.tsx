@@ -14,7 +14,7 @@ import { rollbackProductVersion } from "@/features/products/actions/products";
 import { SerializedProductHistory } from "@/types/types";
 import { useMoney } from "@/lib/useMoney";
 // Grid template is owned by the skeleton module so the two can never drift.
-import { HISTORY_COLS as GRID_COLS } from "./ProductHistoryTableSkeleton";
+import { HISTORY_COLS as GRID_COLS, HistoryTableHeader } from "./ProductHistoryTableSkeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { TruncatedTooltip } from "@/components/TruncatedTooltip";
 
@@ -32,52 +32,6 @@ function getStatusVariant(status: string) {
     default:
       return "destructive" as const;
   }
-}
-
-function HistoryTableHeader() {
-  const t = useTranslations("products");
-  return (
-    <div
-      role="row"
-      className={`grid ${GRID_COLS} items-center gap-2 border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit`}
-    >
-      <TruncatedTooltip content={t("historyVersion")}>
-        <div role="columnheader" className="truncate">{t("historyVersion")}</div>
-      </TruncatedTooltip>
-      {/* "Current" badge column is centered (it's a badge cell), so the header
-          placeholder badge - rendered invisible to keep header height aligned -
-          is also centered. */}
-      <div role="columnheader" className="flex justify-center">
-        <Badge variant="outline" className="text-xs invisible">{t("historyCurrent")}</Badge>
-      </div>
-      <TruncatedTooltip content={t("historyTitle")}>
-        <div role="columnheader" className="truncate">{t("historyTitle")}</div>
-      </TruncatedTooltip>
-      <TruncatedTooltip content={t("historyDescription")}>
-        <div role="columnheader" className="truncate">{t("historyDescription")}</div>
-      </TruncatedTooltip>
-      <TruncatedTooltip content={t("historyPrice")}>
-        <div role="columnheader" className="truncate text-right">{t("historyPrice")}</div>
-      </TruncatedTooltip>
-      <TruncatedTooltip content={t("historyStatus")}>
-        <div role="columnheader" className="truncate text-center">{t("historyStatus")}</div>
-      </TruncatedTooltip>
-      <TruncatedTooltip content={t("historyUpdatedBy")}>
-        <div role="columnheader" className="truncate">{t("historyUpdatedBy")}</div>
-      </TruncatedTooltip>
-      <TruncatedTooltip content={t("historyDate")}>
-        <div role="columnheader" className="truncate">{t("historyDate")}</div>
-      </TruncatedTooltip>
-      <TruncatedTooltip content={t("historyTime")}>
-        <div role="columnheader" className="truncate">{t("historyTime")}</div>
-      </TruncatedTooltip>
-      {/* Rollback is a labeled button (not an icon row) - keeping the column
-          LEFT-aligned reads more naturally than right-anchoring a wide button. */}
-      <TruncatedTooltip content={t("historyActions")}>
-        <div role="columnheader" className="truncate">{t("historyActions")}</div>
-      </TruncatedTooltip>
-    </div>
-  );
 }
 
 function HistoryRow({

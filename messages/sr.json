@@ -2213,6 +2213,7 @@
     "priceRuleLimitReached": "Proizvod može imati najviše {max} pravila cena.",
     "categoryHasChildren": "Ovo odeljenje još ima {count} potkategorija. Prvo ih premestite ili obrišite.",
     "categoryHasProducts": "Ova kategorija još sadrži {count} proizvoda. Prvo ih premestite u drugu kategoriju.",
+    "categoryParentCycle": "Kategorija ne može biti ispod same sebe ni ispod neke od svojih potkategorija. Izaberite drugu nadređenu kategoriju.",
     "attributeInUse": "Ovaj atribut još ima {count} vrednosti na proizvodima. Prvo ga uklonite sa tih proizvoda.",
     "brandInUse": "Ovaj brend još koristi {count} proizvoda. Prvo im dodelite drugi brend ili ih obrišite.",
     "returnNotEligible": "Ova porudžbina ne ispunjava uslove za povraćaj.",

@@ -154,13 +154,13 @@ export function PriceRuleFormSkeleton({ mode }: { mode: "create" | "edit" }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
             <Field label={once ? t("form.startDate") : t("form.seriesStart")} required datePicker />
-            <Field label={once ? t("form.startTime") : t("form.dailyStartTime")} required />
+            <Field label={once ? t("form.startTime") : t("form.dailyStartTime")} required datePicker />
           </div>
 
           {once ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
               <Field label={t("form.endDate")} required datePicker />
-              <Field label={t("form.endTime")} required />
+              <Field label={t("form.endTime")} required datePicker />
             </div>
           ) : (
             <div className="space-y-5">
@@ -206,7 +206,7 @@ export function PriceRuleFormSkeleton({ mode }: { mode: "create" | "edit" }) {
 /**
  * <Label> + control + whatever follows it, in the form's `space-y-1.5` stack.
  * <Input>, <SelectTrigger>, <NumberStepper> and the country picker are h-8;
- * <DatePicker> is h-9.
+ * <DatePicker> and <TimePicker> are h-9 (`datePicker`).
  */
 function Field({
   label,

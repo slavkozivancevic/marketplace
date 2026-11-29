@@ -7,8 +7,10 @@ import { VALID_CURRENCIES, type Currency } from "@/lib/currency-config";
 import { getCurrencyConfig } from "@/lib/currency";
 import type { MoneySet } from "@/lib/money";
 import { sameMoneyInput, toMoneyInput, type MoneyInput } from "@/lib/money-input";
-import { DEFAULT_LOCALE, NON_DEFAULT_LOCALES } from "@/i18n/config";
-import { Card, CardDescription, CardHeader, CardTitle } from "./card";
+import { DEFAULT_LOCALE, LOCALE_LABELS, NON_DEFAULT_LOCALES } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
+import { Badge } from "./badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./card";
 import { Textarea } from "./textarea";
 
 import { buttonVariants } from "./button";
@@ -162,39 +164,39 @@ export function SkeletonText({
 }
 
 /**
- * Skeleton for the <Breadcrumbs> trail. Mirrors its exact box (`pt-2 pb-1`,
- * text-xs children -> 28px tall, not 32px) and its chevron-separated item
- * structure (real `<ChevronRight className="h-3 w-3" />` between crumbs), so
- * a loading.tsx trail doesn't shift height or look like a single bar when the
- * real multi-segment trail renders.
+ * How many rows a list skeleton draws: enough to fill the tallest table area
+ * (1080px screens) and overflow it. The real count is the data's; a shorter
+ * list only loses rows below what the eye was reading.
  */
-export function SkeletonBreadcrumbs({
-  className,
-  segments = 2,
-  widths = ["w-12", "w-24", "w-20", "w-32"],
-}: {
-  className?: string;
-  /** Number of crumb items - match the real page's `breadcrumbItems.length`. */
-  segments?: number;
-  widths?: string[];
-}) {
-  // Padding and the row's fixed height must live on SEPARATE elements: this
-  // box is border-box (Tailwind preflight), so a height class and padding on
-  // the same div don't add - the padding eats into the fixed height instead,
-  // undershooting the real nav's auto (content-driven) height.
+export const SKELETON_FILL_ROWS = 20;
+
+/** A crumb a skeleton cannot know (a record's name): drawn as a placeholder of `pending`'s width. */
+export type SkeletonCrumb = string | { pending: string };
+
+/**
+ * <BreadcrumbNav>'s markup for a trail with a crumb the route cannot know yet.
+ * Known crumbs are their real text, so every chevron sits where the loaded
+ * trail puts it and the trail wraps on a phone where the loaded one does; the
+ * unknown one is a `SkeletonCopy`. A trail whose crumbs are all known is the
+ * real <Breadcrumbs seo={false}>, not this.
+ */
+export function SkeletonTrail({ items }: { items: SkeletonCrumb[] }) {
   return (
-    <div className={cn("pt-2 pb-1", className)}>
-      <div className="flex h-4 items-center gap-1">
-        {Array.from({ length: segments }, (_, i) => (
-          <div key={i} className="flex items-center gap-1">
-            {i > 0 && (
-              <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/60" />
-            )}
-            <Skeleton className={cn("h-3", widths[i % widths.length])} />
-          </div>
-        ))}
-      </div>
-    </div>
+    <nav aria-hidden className="flex items-center gap-1 text-xs text-muted-foreground pt-2 pb-1">
+      <ol className="flex items-center gap-1 flex-wrap">
+        {items.map((item, index) => {
+          const isLast = index === items.length - 1;
+          return (
+            <li key={index} className="flex items-center gap-1">
+              {index > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/60" />}
+              <span className={isLast ? "font-medium text-foreground truncate max-w-[20rem]" : "truncate max-w-[16rem]"}>
+                {typeof item === "string" ? item : <SkeletonCopy>{item.pending}</SkeletonCopy>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
@@ -369,8 +371,19 @@ export function SkeletonProductGridCard({
   showButton?: boolean;
 } = {}) {
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-      <Skeleton className="w-full h-48 rounded-none shrink-0" />
+    // The same <Card> box as <ProductCard> (its hover and press effects left out).
+    <Card className="h-full border-border/50 pt-0 pb-0 gap-0 flex flex-col">
+      <div className="relative shrink-0">
+        <Skeleton className="w-full h-48 rounded-none" />
+        {/* The brand chip (most products have a brand): a 20px logo and the
+            `text-xs` name in a `px-2.5 py-1.5` pill - 32px tall - top right. */}
+        <div className="absolute top-2 right-2 flex h-8 items-center gap-2 rounded-full bg-background/85 px-2.5">
+          <Skeleton className="size-5 rounded-full" />
+          <Skeleton className="h-3 w-10" />
+        </div>
+        {/* <WishlistButton>, on every card: a 32px circle, bottom right. */}
+        <Skeleton className="absolute bottom-2 right-2 size-8 rounded-full bg-background/85" />
+      </div>
       {/* <ProductCard>'s CardContent, line box for line box (measured on the
           storefront, 2026-11-13: 397px card at every width): a one-line
           `text-sm leading-snug` title (19.25px), the two-line `text-sm`
@@ -406,62 +419,61 @@ export function SkeletonProductGridCard({
         </div>
         {showButton && <SkeletonButton size="sm" className="w-full mt-3" />}
       </div>
-    </div>
+    </Card>
   );
 }
 
 export function SkeletonOrganizationCard({
-  members = 3,
+  members = 1,
 }: {
   members?: number;
 }) {
-  // Mirrors the real <OrganizationCard>. This project's Card is NOT stock shadcn:
-  // `gap-4 py-4 ring-1 ring-foreground/10` with `px-4` header/content (no border,
-  // no shadow at rest). Header = title (text-lg) + verified badge stacked, plus a
-  // `sm` toggle button; content = members label + member rows.
+  // The real <OrganizationCard>'s own Card, CardHeader, CardTitle and
+  // CardContent, so every box is the loaded one's. Badges, the button and the
+  // members label are the typical org's real copy (one owner, a seller, not
+  // verified yet), transparent, so each is its loaded width.
+  const t = useTranslations("organization");
+  const tUsers = useTranslations("users");
   return (
-    <div className="flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 ring-1 ring-foreground/10">
-      <div className="flex flex-row items-center justify-between px-4">
+    <Card className="border-border/50">
+      <CardHeader className="flex flex-row items-center justify-between">
         <div className="space-y-1">
-          {/* <CardTitle className="text-lg"> keeps the base's `leading-snug`,
-              because twMerge only drops the conflicting `text-base` - line
-              height stays 1.375. So the title's line box is 18 x 1.375 =
-              24.75px, NOT the 28px `text-lg` would give on its own and not the
-              20px a bare `h-5` bar reserved. Getting this wrong is why the real
-              org name appeared to drop below its own placeholder. */}
-          <div className="flex h-[24.75px] items-center">
-            <Skeleton className="h-4 w-40" />
-          </div>
-          <Skeleton className="h-5 w-20 rounded-4xl" />
+          <CardTitle className="text-lg">
+            <SkeletonCopy>Organization name</SkeletonCopy>
+          </CardTitle>
+          <Badge variant="secondary" className="animate-pulse bg-muted text-transparent">
+            {t("unverified")}
+          </Badge>
         </div>
-        {/* `size="sm"` verify/unverify button. */}
-        <Skeleton className="h-7 w-20 rounded-lg" />
-      </div>
-      <div className="px-4">
-        {/* `<p className="text-sm font-medium mb-2">` - a 20px line box. */}
-        <div className="mb-2 flex h-5 items-center">
-          <Skeleton className="h-3.5 w-24" />
-        </div>
+        <SkeletonButton size="sm" label={t("verify")} />
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm font-medium mb-2">
+          <SkeletonCopy>{t("members", { count: members })}</SkeletonCopy>
+        </p>
         <div className="space-y-1">
-          <SkeletonArray amount={members}>
-            {/* Member rows are `flex items-center justify-between text-sm` with
-                NO padding of their own - 20px, set by the text and the h-5
-                badges alike. The old `py-0.5` made every row 4px too tall. */}
-            <div className="flex h-5 items-center justify-between">
-              <Skeleton className="h-3.5 w-40" />
+          {Array.from({ length: members }, (_, i) => (
+            <div key={i} className="flex items-center justify-between text-sm">
+              <span>
+                <SkeletonCopy>Member name</SkeletonCopy>
+              </span>
               <div className="flex items-center gap-2">
-                <Skeleton className="h-5 w-14 rounded-4xl" />
-                <Skeleton className="h-5 w-16 rounded-4xl" />
+                <Badge variant="outline" className="animate-pulse border-transparent bg-muted text-transparent">
+                  {tUsers("seller")}
+                </Badge>
+                <Badge variant="secondary" className="animate-pulse bg-muted text-transparent">
+                  {t("roleOwner")}
+                </Badge>
               </div>
             </div>
-          </SkeletonArray>
+          ))}
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 
-export function SkeletonUserRow() {
+export function SkeletonUserRow({ roleLabel }: { roleLabel?: string } = {}) {
   // Mirrors the real user card in AdminUsersPage: header (name + email + role
   // badge, mb-4) then <UserForm>, which is `space-y-6` with a full-width role
   // Select over a separate button row.
@@ -471,7 +483,9 @@ export function SkeletonUserRow() {
         {/* Two stacked <p>s with NO gap between them: a `font-semibold` name at
             the inherited 16px (24px line box) over a `text-sm` email (20px).
             The old `space-y-1.5` invented a gap the real card doesn't have. */}
-        <div>
+        {/* `min-w-0 overflow-hidden`: the real lines are text that wraps, so on
+            a phone they give way to the badge; a fixed-width bar would not. */}
+        <div className="min-w-0 overflow-hidden">
           <div className="flex h-6 items-center">
             <Skeleton className="h-4 w-36" />
           </div>
@@ -479,7 +493,14 @@ export function SkeletonUserRow() {
             <Skeleton className="h-3.5 w-56" />
           </div>
         </div>
-        <Skeleton className="h-5 w-16 rounded-4xl" />
+        {/* The outline role <Badge>, its real label transparent when given. */}
+        {roleLabel ? (
+          <Badge variant="outline" className="animate-pulse border-transparent bg-muted text-transparent">
+            {roleLabel}
+          </Badge>
+        ) : (
+          <Skeleton className="h-5 w-16 shrink-0 rounded-4xl" />
+        )}
       </div>
       <div className="space-y-6">
         <div className="space-y-2">
@@ -501,7 +522,26 @@ export function SkeletonUserRow() {
  */
 export function SkeletonFilterSidebar({
   groups = [3, 3, 3],
+  labels,
+  options,
+  more,
 }: {
+  /**
+   * A fixed option set's labels per group (an order status, a refund state),
+   * drawn as real text. A data-driven facet (brands, members) keeps bars.
+   */
+  options?: (string[] | undefined)[];
+  /**
+   * Each group's label as the page builds it ("Status", "Brand"; a range's
+   * prefix after it, "Price ($)"), drawn as real text. A group without one
+   * keeps a bar.
+   */
+  labels?: (string | undefined)[];
+  /**
+   * Per group, how many options its "See N more" toggle hides - the page caps
+   * a long facet at `maxVisible` and the toggle is a line of its own.
+   */
+  more?: (number | undefined)[];
   /**
    * One entry per filter group, in the order the page builds them. A number is
    * a checkbox facet with that many options; `"range"` is the min/max input
@@ -513,6 +553,7 @@ export function SkeletonFilterSidebar({
   groups?: (number | "range" | "priceRange" | "rating")[];
 } = {}) {
   const t = useTranslations("priceMarkets");
+  const tSearch = useTranslations("search");
   return (
     <aside className="hidden lg:flex flex-col w-56 shrink-0 border-r">
       {/* Header box: `pr-6 pt-1 pb-2`. Its row is 26px tall, not 20px - the
@@ -522,7 +563,9 @@ export function SkeletonFilterSidebar({
           `invisible`) when no filter is active. Measured: 47px box. */}
       <div className="shrink-0 pr-6 pt-1 pb-2">
         <div className="flex h-6.5 items-center justify-between">
-          <Skeleton className="h-3.5 w-12" />
+          <p className="text-sm font-semibold">
+            <SkeletonCopy>{tSearch("filters")}</SkeletonCopy>
+          </p>
         </div>
         {/* <Separator className="mt-2" /> - h-px, 8px above (NOT mt-3). */}
         <div className="mt-2 h-px w-full bg-border" />
@@ -536,15 +579,23 @@ export function SkeletonFilterSidebar({
               {/* Both filter kinds are `space-y-2`: a `text-sm font-medium`
                   label (20px line box) over the control. */}
               <div className="space-y-2">
-                <div className="flex h-5 items-center">
-                  <Skeleton className="h-3.5 w-24" />
-                </div>
+                {labels?.[g] ? (
+                  <p className="text-sm font-medium">
+                    <SkeletonCopy>{labels[g]}</SkeletonCopy>
+                  </p>
+                ) : (
+                  <div className="flex h-5 items-center">
+                    <Skeleton className="h-3.5 w-24" />
+                  </div>
+                )}
                 {group === "range" || group === "priceRange" ? (
                   // RangeFilter: two `h-8 rounded-lg` inputs with a `text-xs`
                   // "to" between them.
                   <div className="flex items-center gap-2">
                     <Skeleton className="h-8 flex-1 min-w-0 rounded-lg" />
-                    <Skeleton className="h-3 w-4 shrink-0" />
+                    <span className="text-xs shrink-0">
+                      <SkeletonCopy>{tSearch("to")}</SkeletonCopy>
+                    </span>
                     <Skeleton className="h-8 flex-1 min-w-0 rounded-lg" />
                   </div>
                 ) : group === "rating" ? (
@@ -563,7 +614,13 @@ export function SkeletonFilterSidebar({
                       // the box.
                       <div key={o} className="flex h-5 items-center gap-2">
                         <Skeleton className="h-4 w-4 rounded-lg shrink-0" />
-                        <Skeleton className="h-3.5 flex-1" />
+                        {options?.[g]?.[o] ? (
+                          <span className="flex-1 text-sm">
+                            <SkeletonCopy>{options[g]![o]}</SkeletonCopy>
+                          </span>
+                        ) : (
+                          <Skeleton className="h-3.5 flex-1" />
+                        )}
                         {/* Facet count slot - `min-w-6` right-aligned, exactly
                             as <CheckboxFilter> reserves it, so the route-level
                             fallback and the mounted sidebar agree. */}
@@ -574,6 +631,15 @@ export function SkeletonFilterSidebar({
                     ))}
                   </div>
                 )}
+                {typeof group === "number" && more?.[g] ? (
+                  // <CheckboxFilter>'s "See N more" toggle, a sibling of the
+                  // options under the same `space-y-2`: a 12px chevron and the
+                  // `text-xs` label, `mt-1` on top of that gap.
+                  <div className="flex items-center gap-1 text-xs mt-1">
+                    <Skeleton className="h-3 w-3" />
+                    <SkeletonCopy>{tSearch("seeMore", { count: more[g] })}</SkeletonCopy>
+                  </div>
+                ) : null}
               </div>
               {/* <FilterGroups> renders a range group's hint as
                   `mt-1.5 text-xs` under the inputs - the real string drawn
@@ -608,7 +674,16 @@ export function SkeletonFilterSidebar({
  * the 16px chevron, `gap-1.5`), so it is exactly as wide as the loaded control
  * in every locale. Pass the label the page starts with.
  */
-export function SkeletonSortTrigger({ label, className }: { label: string; className?: string }) {
+export function SkeletonSortTrigger({
+  label,
+  className,
+  noIcon = false,
+}: {
+  label: string;
+  className?: string;
+  /** A plain <Select> trigger: no leading sort icon. */
+  noIcon?: boolean;
+}) {
   return (
     <div
       aria-hidden
@@ -617,7 +692,7 @@ export function SkeletonSortTrigger({ label, className }: { label: string; class
         className,
       )}
     >
-      <span className="size-3.5 shrink-0" />
+      {!noIcon && <span className="size-3.5 shrink-0" />}
       <span className="truncate text-transparent select-none">{label}</span>
       <span className="size-4 shrink-0" />
     </div>
@@ -685,6 +760,25 @@ export function SkeletonSearchToolbar({
 }
 
 /**
+ * The search row over an admin list: <SearchInput> (`flex-1 min-w-0 max-w-sm`,
+ * h-8) and the right-aligned `text-xs tabular-nums` result count. The count is
+ * drawn from `count` - the list's own wording at a typical size - because on a
+ * phone the search takes whatever width the count leaves it.
+ */
+export function SkeletonSearchCount({ count, searchClassName }: { count: string; searchClassName?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 shrink-0">
+      <div className={cn("relative flex-1 min-w-0 max-w-sm", searchClassName)}>
+        <Skeleton className="h-8 w-full rounded-lg" />
+      </div>
+      <span className="text-xs ml-auto tabular-nums">
+        <SkeletonCopy>{count}</SkeletonCopy>
+      </span>
+    </div>
+  );
+}
+
+/**
  * Toolbar variant used by the admin USERS and ORGANIZATIONS pages: a search
  * field, the mobile filter button, and a right-aligned result count - no sort
  * control. Their `loading.tsx` files used to hand-roll a single
@@ -692,16 +786,22 @@ export function SkeletonSearchToolbar({
  * <SearchInput> is `h-8 rounded-lg` and `flex-1 max-w-sm`, and the button and
  * counter were missing entirely.
  */
-export function SkeletonSearchCountToolbar() {
+export function SkeletonSearchCountToolbar({ count }: { count?: string } = {}) {
   return (
     <div className="shrink-0 flex flex-wrap items-center gap-3">
       <Skeleton className="h-8 flex-1 min-w-0 max-w-sm rounded-lg" />
       {/* <MobileFilterSheet>: icon-only below sm, icon + label from sm up. */}
       <Skeleton className="lg:hidden h-8 w-9 rounded-lg sm:w-20" />
-      {/* `text-xs` result count - a 16px line box. */}
-      <div className="ml-auto flex h-4 items-center">
-        <Skeleton className="h-3 w-16" />
-      </div>
+      {/* `text-xs` result count - a 16px line box; its real wording when given. */}
+      {count ? (
+        <span className="ml-auto text-xs tabular-nums">
+          <SkeletonCopy>{count}</SkeletonCopy>
+        </span>
+      ) : (
+        <div className="ml-auto flex h-4 items-center">
+          <Skeleton className="h-3 w-16" />
+        </div>
+      )}
     </div>
   );
 }
@@ -755,6 +855,10 @@ export type SkeletonFormRowKind =
  */
 export function SkeletonFormRow({
   labelWidth = "w-24",
+  label,
+  required = false,
+  description,
+  available,
   kind = "input",
   textareaHeight = "h-16",
   spacing = "space-y-2",
@@ -762,11 +866,26 @@ export function SkeletonFormRow({
   textarea,
 }: {
   labelWidth?: string;
+  /** The field's label - drawn as its real text, so it is exactly as wide. */
+  label?: string;
+  /** The label's required "*" (only with `label`). */
+  required?: boolean;
+  /**
+   * The <FormDescription> under the control, as its real text: it wraps where
+   * the loaded one does (a key or slug hint is two lines on a phone).
+   */
+  description?: string;
+  /**
+   * A slug / key row on an edit: whether the saved value shows its
+   * availability ("Available") beside the description. Defaults to `mode === "edit"`;
+   * pass `false` for a translation whose slug is usually empty.
+   */
+  available?: boolean;
   kind?: SkeletonFormRowKind;
   textareaHeight?: string;
   spacing?: string;
   /**
-   * The record's text for a 	extarea row. <Textarea> is ield-sizing-content,
+   * The record's text for a textarea row. <Textarea> is `field-sizing-content`,
    * so its height IS its text (or, while empty, its placeholder): the row draws a
    * real textarea holding the same text, transparent, and gets the same height.
    */
@@ -774,10 +893,11 @@ export function SkeletonFormRow({
   /** Only the slug / key row differs: an edit's saved value shows its availability. */
   mode?: "create" | "edit";
 }) {
+  const showAvailable = available ?? mode === "edit";
   return (
     <div className={spacing}>
       {/* <Label> is `text-sm leading-none`, so its box is exactly 14px. */}
-      <Skeleton className={cn("h-3.5", labelWidth)} />
+      {label ? <SkeletonLabel label={label} required={required} /> : <Skeleton className={cn("h-3.5", labelWidth)} />}
 
       {kind === "slug" || kind === "key" ? (
         <>
@@ -791,10 +911,17 @@ export function SkeletonFormRow({
               pixel taller than the real one). On an edit the availability
               indicator (a text-xs span with a 12px icon) checks the saved value
               beside it. A create's value is empty, and an empty one shows none. */}
-          <div className="flex h-[calc(0.8rem*1.25/0.875)] items-center justify-between">
-            <Skeleton className="h-3 w-40" />
-            {mode === "edit" && <Skeleton className="h-3 w-20" />}
-          </div>
+          {description ? (
+            <div className="flex items-center justify-between">
+              <SkeletonFormDescription>{description}</SkeletonFormDescription>
+              {showAvailable && <SkeletonSlugAvailable />}
+            </div>
+          ) : (
+            <div className="flex h-[calc(0.8rem*1.25/0.875)] items-center justify-between">
+              <Skeleton className="h-3 w-40" />
+              {showAvailable && <Skeleton className="h-3 w-20" />}
+            </div>
+          )}
         </>
       ) : kind === "textarea" && textarea ? (
         <Textarea
@@ -814,8 +941,24 @@ export function SkeletonFormRow({
         />
       )}
 
-      {kind === "input-hint" && <SkeletonDescription className="w-64" />}
+      {kind === "input-hint" &&
+        (description ? (
+          <SkeletonFormDescription>{description}</SkeletonFormDescription>
+        ) : (
+          <SkeletonDescription className="w-64" />
+        ))}
     </div>
+  );
+}
+
+/** <SlugAvailabilityIndicator>'s "Available": a 12px check and the `text-xs` word. */
+function SkeletonSlugAvailable() {
+  const t = useTranslations("slugAvailability");
+  return (
+    <span className="inline-flex items-center gap-1 text-xs">
+      <Skeleton className="h-3 w-3" />
+      <SkeletonCopy>{t("available")}</SkeletonCopy>
+    </span>
   );
 }
 
@@ -1011,19 +1154,26 @@ export function SkeletonFormFooter({
   /** False for a submit without `min-w-32` (CouponForm): the label alone sizes it. */
   submitMinWidth?: boolean;
 }) {
-  if (mode === "edit") {
-    // The quiet line is `text-sm`: a 20px line box, not the 16px icon.
-    return (
-      <div className="flex h-5 items-center gap-1.5">
-        <Skeleton className="size-4 rounded" />
-        <Skeleton className="h-3.5 w-36" />
-      </div>
-    );
-  }
+  if (mode === "edit") return <SkeletonSavedLine />;
   return submitLabel ? (
     <SkeletonButton label={submitLabel} className={submitMinWidth ? "min-w-32" : undefined} />
   ) : (
     <SkeletonButton className={submitWidth} />
+  );
+}
+
+/**
+ * <FormSaveBar> on a freshly loaded, clean form: the quiet `text-sm` "All
+ * changes saved" line (a 20px line box) after its 16px icon - the real words,
+ * so the real width.
+ */
+function SkeletonSavedLine() {
+  const t = useTranslations("form");
+  return (
+    <div className="flex h-5 items-center gap-1.5 text-sm">
+      <Skeleton className="size-4 rounded" />
+      <SkeletonCopy>{t("allSaved")}</SkeletonCopy>
+    </div>
   );
 }
 
@@ -1039,12 +1189,30 @@ export function SkeletonFormFooter({
 export function SkeletonLocaleSection({
   fields = ["input", "slug", "input", "textarea"],
   labelWidths = ["w-16", "w-12", "w-32", "w-24"],
+  locale,
+  captionSuffix,
+  labels,
+  required,
+  descriptions,
+  available,
   radius = "md",
   textareaHeight = "h-16",
   mode = "create",
   textarea,
 }: {
   fields?: SkeletonFormRowKind[];
+  /** Whose section this is - its caption ("🇬🇧 English") is drawn as real text. */
+  locale?: Locale;
+  /** A note after the caption (ProductForm's translations: "- optional"). */
+  captionSuffix?: string;
+  /** Each field's label, in `fields` order. */
+  labels?: string[];
+  /** Each field's required "*", in `fields` order. */
+  required?: boolean[];
+  /** Each field's description, in `fields` order. */
+  descriptions?: (string | undefined)[];
+  /** The slug row's availability on an edit (see SkeletonFormRow). */
+  available?: boolean;
   labelWidths?: string[];
   radius?: "md" | "lg";
   textareaHeight?: string;
@@ -1060,13 +1228,30 @@ export function SkeletonLocaleSection({
       )}
     >
       {/* Locale caption: `text-xs font-semibold uppercase tracking-widest`. */}
-      <div className="flex h-4 items-center">
-        <Skeleton className="h-3 w-24" />
-      </div>
+      {locale ? (
+        <p className="text-xs font-semibold uppercase tracking-widest">
+          <SkeletonCopy>
+            {LOCALE_LABELS[locale].emoji} {LOCALE_LABELS[locale].label}
+          </SkeletonCopy>
+          {captionSuffix && (
+            <span className="ml-1.5 font-normal normal-case tracking-normal">
+              <SkeletonCopy>- {captionSuffix}</SkeletonCopy>
+            </span>
+          )}
+        </p>
+      ) : (
+        <div className="flex h-4 items-center">
+          <Skeleton className="h-3 w-24" />
+        </div>
+      )}
       {fields.map((kind, i) => (
         <SkeletonFormRow
           key={i}
           kind={kind}
+          label={labels?.[i]}
+          required={required?.[i]}
+          description={descriptions?.[i]}
+          available={available}
           labelWidth={labelWidths[i % labelWidths.length]}
           textareaHeight={textareaHeight}
           mode={mode}
@@ -1085,15 +1270,42 @@ export function SkeletonLocaleSection({
  */
 export function SkeletonLocaleSections({
   textareas,
+  required,
+  translationSlugAvailable = true,
+  translationCaptionSuffix,
   ...props
-}: Omit<Parameters<typeof SkeletonLocaleSection>[0], "textarea"> & {
+}: Omit<Parameters<typeof SkeletonLocaleSection>[0], "textarea" | "locale" | "available" | "captionSuffix"> & {
+  /** The translations' caption note, when the form has one ("optional"). */
+  translationCaptionSuffix?: string;
   /** Per section, in form order (default locale first): its textarea text. */
   textareas?: (SkeletonTextareaContent | undefined)[];
+  /**
+   * Whether a translation's slug shows "Available" on an edit - only when the
+   * translation has a slug: `true`/`false` for all of them, or the locales
+   * that have one. The default locale's always does.
+   */
+  translationSlugAvailable?: boolean | string[];
 }) {
   return (
     <>
-      {Array.from({ length: 4 }, (_, i) => (
-        <SkeletonLocaleSection key={i} {...props} textarea={textareas?.[i]} />
+      {[DEFAULT_LOCALE, ...NON_DEFAULT_LOCALES].map((locale, i) => (
+        <SkeletonLocaleSection
+          key={locale}
+          {...props}
+          locale={locale}
+          captionSuffix={i === 0 ? undefined : translationCaptionSuffix}
+          // Only the default locale's fields are required: a translation may be left empty.
+          required={i === 0 ? required : undefined}
+          available={
+            i === 0
+              ? undefined
+              : props.mode === "edit" &&
+                (Array.isArray(translationSlugAvailable)
+                  ? translationSlugAvailable.includes(locale)
+                  : translationSlugAvailable)
+          }
+          textarea={textareas?.[i]}
+        />
       ))}
     </>
   );
@@ -1147,19 +1359,23 @@ export function RequiredFieldsNoteSkeleton({ className }: { className?: string }
 
 export function SkeletonProductForm({
   mode = "create",
+  translationSlugs,
 }: {
   mode?: "create" | "edit";
+  /** An edit's translations that have a slug (they show "Available"), when known. */
+  translationSlugs?: string[];
 } = {}) {
   // Mirrors <ProductForm>'s Details tab in order: four translatable sections,
   // categories, tags, a separator, the specifications block (its own heading
   // plus warranty / country of origin / brand), another separator, then media.
+  // Every label, tab and description is the real copy, so each wraps where the
+  // loaded form's does on a phone.
+  const t = useTranslations("productForm");
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* <RequiredFieldsNote /> - text-xs line (16px) sitting directly above
           <Tabs>, no gap class between them on the form element itself. */}
-      <div className="flex h-4 shrink-0 items-center">
-        <Skeleton className="h-3 w-56" />
-      </div>
+      <RequiredFieldsNoteSkeleton className="shrink-0" />
 
       {/* <Tabs> is `flex gap-2 data-horizontal:flex-col` - the 8px gap between
           the tab list and its content must be reproduced or the fields sit 8px
@@ -1170,43 +1386,65 @@ export function SkeletonProductForm({
             with a `w-full` list all five come out the SAME width - fixed pill
             widths here left a gap on the right the real list never has. */}
         <div className="shrink-0 flex w-full flex-wrap items-center gap-1 rounded-lg bg-muted p-0.75">
-          {Array.from({ length: 5 }, (_, i) => (
-            <Skeleton key={i} className="h-7.75 flex-1 rounded-md" />
+          {/* Each pill holds its real label (transparent): a pill is never
+              narrower than its label, which is what wraps the list on a phone. */}
+          {[t("tabDetails"), t("tabPricing"), t("tabShipping"), t("tabSeo"), t("tabOptions")].map((label) => (
+            <div
+              key={label}
+              data-slot="skeleton"
+              className="flex h-7.75 flex-1 animate-pulse items-center justify-center rounded-md border border-transparent bg-background/60 px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-transparent select-none"
+            >
+              {label}
+            </div>
           ))}
         </div>
 
-        {/* TabsContent: `space-y-6 pt-4 overflow-y-auto min-h-0 pb-6`. */}
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-6 pt-4 pb-6">
+        {/* TabsContent: `space-y-6 pt-4 overflow-y-auto min-h-0 pb-6`, and the
+            primitive's own `text-sm`: a description's `text-[0.8rem]` sets no
+            line height, so it inherits text-sm's ratio - 18.3px a line, not
+            the body's 19.2px, which drifted a two-line slug hint 2px. */}
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-6 pt-4 pb-6 text-sm">
           {/* Default locale + one section per non-default locale. The product
               description passes `min-h-30`, unlike the other forms. */}
-          <SkeletonLocaleSections textareaHeight="h-30" />
+          <SkeletonLocaleSections
+            textareaHeight="h-30"
+            labels={[t("titleField"), t("slug"), t("shortDesc"), t("description")]}
+            required={[true, false, false, true]}
+            descriptions={[undefined, t("slugDesc"), undefined, undefined]}
+            translationCaptionSuffix={t("optional")}
+            mode={mode}
+            translationSlugAvailable={translationSlugs ?? true}
+          />
 
           {/* Categories (CategoryPicker) and tags (TagPicker). */}
-          <SkeletonFormRow labelWidth="w-28" />
-          <SkeletonFormRow labelWidth="w-12" />
+          <SkeletonFormRow label={t("categories")} />
+          <SkeletonFormRow label={t("tags")} />
 
           <div className="h-px bg-border" />
 
-          {/* Specifications: a `text-base font-semibold` heading over warranty,
-              country of origin and brand. It is a <FormLabel>, and twMerge
+          {/* Specifications: a `text-base font-semibold` heading over warranty
+              and country of origin. It is a <FormLabel>, and twMerge
               drops the label's `leading-none` for `text-base`: a 24px line. */}
           <div className="space-y-4">
-            <div className="flex h-6 items-center">
-              <Skeleton className="h-4 w-32" />
-            </div>
-            <SkeletonFormRow labelWidth="w-20" />
-            <SkeletonFormRow labelWidth="w-28" />
-            <SkeletonFormRow labelWidth="w-16" />
+            <p className="text-base font-semibold">
+              <SkeletonCopy>{t("specificationsSection")}</SkeletonCopy>
+            </p>
+            <SkeletonFormRow kind="input-hint" label={t("warrantyMonths")} description={t("warrantyMonthsDesc")} />
+            <SkeletonFormRow kind="input-hint" label={t("countryOfOrigin")} description={t("countryOfOriginDesc")} />
           </div>
+
+          {/* Brand: its own row after the (category-driven, here empty)
+              attributes field, so `space-y-6` above it, not the block's 4. */}
+          <SkeletonFormRow label={t("brand")} />
 
           <div className="h-px bg-border" />
 
           {/* Media: `space-y-2`, a text-base font-semibold label (24px, as
               above), the uploader. */}
           <div className="space-y-2">
-            <div className="flex h-6 items-center">
-              <Skeleton className="h-4 w-20" />
-            </div>
+            <p className="text-base font-semibold">
+              <SkeletonCopy>{t("media")}</SkeletonCopy>
+            </p>
             <Skeleton className="h-36 w-full rounded-lg" />
           </div>
         </div>
@@ -1290,13 +1528,14 @@ export function SkeletonGreetingHeader({
   subtitle,
 }: {
   /** The real <Breadcrumbs> - the home pages' trails are static. */
-  breadcrumbs?: ReactNode;
+  breadcrumbs: ReactNode;
   title?: string;
-  subtitle?: string;
+  /** The real subtitle - a client part that knows the greeted name, for instance. */
+  subtitle?: ReactNode;
 }) {
   return (
     <div className="shrink-0 px-6 sticky-header-bg">
-      <div className="pt-2">{breadcrumbs ?? <SkeletonBreadcrumbs />}</div>
+      <div className="pt-2">{breadcrumbs}</div>
       <div className="pb-4">
         {title ? (
           <h1 className="text-2xl font-bold">{title}</h1>

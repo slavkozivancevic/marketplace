@@ -251,9 +251,6 @@ export function MediaLightbox({
                     />
                   ) : (
                     <>
-                      {!loadedImages.has(i) && (
-                        <div className="absolute inset-0 z-10 skeleton-shimmer" />
-                      )}
                       <RetryImage
                         src={item.url}
                         alt={`${title} - ${i + 1}`}
@@ -268,6 +265,9 @@ export function MediaLightbox({
                           if (!willRetry) markImageLoaded(i);
                         }}
                       />
+                      {!loadedImages.has(i) && (
+                        <div className="pointer-events-none absolute inset-0 skeleton-shimmer" />
+                      )}
                     </>
                   )}
                 </CarouselItem>

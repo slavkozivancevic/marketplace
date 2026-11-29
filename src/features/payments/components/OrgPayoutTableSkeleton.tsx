@@ -1,5 +1,7 @@
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton, SKELETON_FILL_ROWS } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 
 /**
@@ -18,64 +20,68 @@ export const PAYOUT_COL =
 /**
  * One placeholder row. `h-14` matches OrgPayoutTableRow's FIXED height - rows
  * stay even whether or not a payout shows its second refund/COD line - and the
- * real row uses `px-3` (not `p-3`) because of that fixed height.
+ * real row uses `px-3` (not `p-3`) because of that fixed height. The status is
+ * the usual one - "Paid" - its real label drawn transparent, so the pill is
+ * its loaded width; refund and COD pills beside it are the payout's data.
  */
 export function OrgPayoutSkeletonRow() {
+  const t = useTranslations("payouts");
   return (
     <div
       role="row"
       className={cn("grid items-center gap-4 border-b h-14 px-3 min-w-fit", PAYOUT_COL)}
     >
-      {/* Order id is `font-mono text-xs`. */}
-      <Skeleton className="h-3 w-24" />
-      <Skeleton className="h-3.5 w-20" />
-      <Skeleton className="h-3.5 w-12" />
-      <Skeleton className="h-3.5 w-16 ml-auto" />
-      <Skeleton className="h-5 w-20 rounded-4xl mx-auto" />
+      {/* Order id is `font-mono text-xs`: a 16px line. */}
+      <div className="flex h-4 items-center">
+        <Skeleton className="h-3 w-16" />
+      </div>
+      <div className="flex h-5 items-center">
+        <Skeleton className="h-3.5 w-20" />
+      </div>
+      <div className="flex h-5 items-center">
+        <Skeleton className="h-3.5 w-14" />
+      </div>
+      <div className="flex h-5 items-center justify-end">
+        <Skeleton className="h-3.5 w-20" />
+      </div>
+      <div className="flex items-center justify-center gap-1.5">
+        <Badge className="animate-pulse bg-muted text-transparent">{t("paid")}</Badge>
+      </div>
     </div>
   );
 }
 
-/** Full payouts table placeholder. */
-export function OrgPayoutTableSkeleton({ rows = 8 }: { rows?: number }) {
+/**
+ * The table's header row - the real one, also rendered by <OrgPayoutsList>,
+ * so the loading table's header IS the loaded one.
+ */
+export function OrgPayoutTableHeader() {
+  const t = useTranslations("payouts");
+  return (
+    <div
+      role="row"
+      className={cn(
+        "grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
+        PAYOUT_COL,
+      )}
+    >
+      <div role="columnheader">{t("orderShort")}</div>
+      <div role="columnheader">{t("date")}</div>
+      <div role="columnheader">{t("time")}</div>
+      <div role="columnheader" className="text-right">{t("amount")}</div>
+      <div role="columnheader" className="text-center">{t("status")}</div>
+    </div>
+  );
+}
+
+/** Full payouts table placeholder, its rows filling the table (see SKELETON_FILL_ROWS). */
+export function OrgPayoutTableSkeleton({ rows = SKELETON_FILL_ROWS }: { rows?: number }) {
   return (
     <TableScroll>
-      <div
-        role="row"
-        className={cn(
-          "grid items-center gap-4 border-b p-3 shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
-          PAYOUT_COL,
-        )}
-      >
-        <HeaderCell className="w-12" />
-        <HeaderCell className="w-10" />
-        <HeaderCell className="w-8" />
-        <HeaderCell className="w-12" align="end" />
-        <HeaderCell className="w-12" align="center" />
-      </div>
+      <OrgPayoutTableHeader />
       {Array.from({ length: rows }, (_, i) => (
         <OrgPayoutSkeletonRow key={i} />
       ))}
     </TableScroll>
-  );
-}
-
-function HeaderCell({
-  className,
-  align = "start",
-}: {
-  className?: string;
-  align?: "start" | "center" | "end";
-}) {
-  return (
-    <div
-      className={cn(
-        "flex h-5 items-center",
-        align === "center" && "justify-center",
-        align === "end" && "justify-end",
-      )}
-    >
-      <Skeleton className={cn("h-3.5", className)} />
-    </div>
   );
 }

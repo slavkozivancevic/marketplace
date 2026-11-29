@@ -411,9 +411,6 @@ export function ProductImageCarousel({
                       </>
                     ) : (
                       <>
-                        {!loadedImages.has(index) && (
-                          <div className="absolute inset-0 z-10 skeleton-shimmer" />
-                        )}
                         <RetryImage
                           src={item.url}
                           alt={`${title} - image ${index + 1}`}
@@ -428,6 +425,9 @@ export function ProductImageCarousel({
                             if (!willRetry) markImageLoaded(index);
                           }}
                         />
+                        {!loadedImages.has(index) && (
+                          <div className="pointer-events-none absolute inset-0 skeleton-shimmer" />
+                        )}
                         {zoomState?.index === index &&
                           (() => {
                             const { x, y, containerW, containerH } = zoomState;
@@ -567,9 +567,6 @@ export function ProductImageCarousel({
                       : "border-transparent opacity-60 hover:opacity-100",
                   )}
                 >
-                  {!loadedThumbs.has(index) && (
-                    <div className="absolute inset-0 z-10 skeleton-shimmer" />
-                  )}
                   <RetryImage
                     src={thumbSrc}
                     alt={`${title} thumbnail ${index + 1}`}
@@ -583,6 +580,9 @@ export function ProductImageCarousel({
                       if (!willRetry) markThumbLoaded(index);
                     }}
                   />
+                  {!loadedThumbs.has(index) && (
+                    <div className="pointer-events-none absolute inset-0 skeleton-shimmer" />
+                  )}
                   {isVideo && (
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
                       <PlayCircle className="text-white" size={20} />

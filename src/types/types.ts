@@ -390,6 +390,8 @@ export type SerializedProductListItem = Omit<
    *  window. Tells the product page skeleton whether to draw the thumbnail
    *  strip (see `productPageHint`). */
   mediaCount: number;
+  /** How many variants the product has - 0 for one sold without them. */
+  variantCount: number;
 };
 
 export type SerializedAdminProductListItem = WithMoney<AdminProductListItem>;

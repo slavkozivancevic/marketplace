@@ -8,6 +8,7 @@ import { NotFoundError } from "@/features/common/errors/domainErrors";
 import { getProductTitle } from "@/features/products/utils/translations";
 import { PageHeader } from "@/components/PageHeader";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/seo/Breadcrumbs";
+import { RememberProductTitle } from "@/features/products/components/RememberProductTitle";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Info } from "lucide-react";
@@ -120,6 +121,7 @@ export async function PriceRulesScreen({ scope, productId }: { scope: PricingSco
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="shrink-0 px-6 pt-2 sticky-header-bg">
+        <RememberProductTitle id={productId} title={title} />
         <Breadcrumbs items={await crumbs(scope, productId, title)} seo={false} />
         <PageHeader title={t("title")} description={t("description", { title })}>
           <Button asChild variant="outline">
@@ -237,6 +239,7 @@ export async function PriceRuleFormScreen({
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="shrink-0 px-6 pt-2 sticky-header-bg">
+        <RememberProductTitle id={productId} title={title} />
         <Breadcrumbs items={await crumbs(scope, productId, title, here)} seo={false} />
         <PageHeader title={ruleId ? t("editTitle") : t("newTitle")} description={title}>
           <PriceRulesLink

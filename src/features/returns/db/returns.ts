@@ -695,7 +695,8 @@ export function getOrderReturns(orderId: string) {
       resolutionNote: true,
       refundAmount: true,
       createdAt: true,
-      items: { select: { orderItemId: true, quantity: true } },
+      // Fixed line order - the list hands the same order to the detail skeleton.
+      items: { orderBy: { id: "asc" }, select: { orderItemId: true, quantity: true } },
     },
   });
 }
@@ -712,7 +713,8 @@ export function getOrgOrderReturns(orderId: string, organizationId: string) {
       resolutionNote: true,
       refundAmount: true,
       createdAt: true,
-      items: { select: { orderItemId: true, quantity: true } },
+      // Fixed line order - the list hands the same order to the detail skeleton.
+      items: { orderBy: { id: "asc" }, select: { orderItemId: true, quantity: true } },
     },
   });
 }

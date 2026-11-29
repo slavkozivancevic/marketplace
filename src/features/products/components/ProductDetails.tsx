@@ -13,6 +13,7 @@ import { useMoney } from "@/lib/useMoney";
 import { getLabel } from "@/features/attributes/utils/translations";
 import { countryName } from "@/lib/i18n/countries";
 import { buildAttributeSpecRows } from "./ProductSpecifications";
+import { RememberProductTitle } from "./RememberProductTitle";
 import {
   getProductTitle,
   getProductMetaTitle,
@@ -51,6 +52,8 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* For the edit, history and price-rule skeletons this page links to. */}
+      <RememberProductTitle id={product.id} title={localTitle} />
       {/* ── BASIC INFO ── */}
       <ProductBasicInfoCard
         product={product}

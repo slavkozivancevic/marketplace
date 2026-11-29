@@ -2,7 +2,9 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { getPathname } from "@/i18n/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton, SkeletonCopy } from "@/components/ui/skeleton";
 import { FilterListPageSkeleton } from "@/components/search/FilterListPageSkeleton";
 import { OrgPayoutTableSkeleton } from "@/features/payments/components/OrgPayoutTableSkeleton";
 
@@ -39,25 +41,38 @@ export default async function OrgPayoutsLoading() {
       </div>
 
       <div className="flex-1 flex flex-col min-h-0 px-6 pb-6 gap-5">
-        {/* <ConnectPayouts>, collapsed: a `gap-0 py-4` Card whose header row is
-            28px tall (the h-7 collapse toggle, taller than the 22px title and
-            the h-5 status badge). */}
+        {/* <ConnectPayouts>, collapsed: its own <Card className="gap-0">, whose
+            header row is 28px tall (the h-7 collapse toggle, taller than the
+            22px title and the h-5 status badge). */}
         <div className="shrink-0">
-          <div className="flex flex-col gap-0 overflow-hidden rounded-xl bg-card py-4 ring-1 ring-foreground/10">
-            <div className="flex flex-row items-center justify-between gap-2 px-4">
-              <div className="flex h-7 items-center gap-2 min-w-0">
+          <Card className="gap-0">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-0">
+              <CardTitle className="text-base flex items-center gap-2 min-w-0">
                 <Skeleton className="h-4 w-4 rounded shrink-0" />
-                <Skeleton className="h-4 w-40" />
-              </div>
+                <span className="truncate">
+                  <SkeletonCopy>{t("title")}</SkeletonCopy>
+                </span>
+              </CardTitle>
               <div className="flex items-center gap-1 shrink-0">
-                <Skeleton className="h-5 w-24 rounded-4xl" />
+                {/* The steady state: payouts fully enabled - "Active" with its icon. */}
+                <Badge className="gap-1 animate-pulse bg-muted text-transparent">
+                  <span className="size-3" />
+                  {t("statusActive")}
+                </Badge>
                 <Skeleton className="h-7 w-7 -mr-1.5 rounded-lg" />
               </div>
-            </div>
-          </div>
+            </CardHeader>
+          </Card>
         </div>
 
-        <FilterListPageSkeleton groups={[3, 3]} sortLabel={`${t("date")}: ${tSearch("newestFirst")}`}>
+        <FilterListPageSkeleton
+          groups={[3, 3]}
+          labels={[t("status"), t("refund")]}
+          options={[
+            [t("paid"), t("pendingPayout"), t("failed")],
+            [t("refunded"), t("partiallyRefunded"), t("notRefunded")],
+          ]}
+          sortLabel={`${t("date")}: ${tSearch("newestFirst")}`}>
           <OrgPayoutTableSkeleton />
         </FilterListPageSkeleton>
       </div>

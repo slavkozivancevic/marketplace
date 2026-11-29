@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, MessageCircle, Trash2 } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonCopy } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { MESSAGES_FRAME_CLASS, MESSAGES_HEADER_CLASS } from "./messagesLayout";
 
@@ -124,7 +124,8 @@ export function NoConversationSelected() {
 
 /**
  * ConversationList's loading state, and the page skeleton's list. A row is the
- * real row's box: `p-3` around a 36px avatar beside a 20px name line and a
+ * real row's box: `p-3` around a 36px avatar beside a 20px name line (the
+ * last message's time at its right) and a
  * 16px preview line `mt-0.5` under it - 62px, `gap-0.5` apart.
  */
 export function ConversationListSkeleton() {
@@ -134,8 +135,14 @@ export function ConversationListSkeleton() {
         <div key={i} className="flex items-center gap-3 p-3">
           <Skeleton className="size-9 rounded-full shrink-0" />
           <div className="flex-1 min-w-0">
-            <div className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-24" />
+            {/* The name's line, and the last message's time at its right. */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex h-5 items-center">
+                <Skeleton className="h-3.5 w-24" />
+              </div>
+              <span className="shrink-0 text-[11px]">
+                <SkeletonCopy>00:00</SkeletonCopy>
+              </span>
             </div>
             <div className="mt-0.5 flex h-4 items-center">
               <Skeleton className="h-3 w-40" />

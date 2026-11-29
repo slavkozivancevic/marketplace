@@ -35,7 +35,15 @@ export default async function MyProductsLoading() {
         </PageHeader>
       </div>
       <div className="flex-1 flex flex-col min-h-0 px-6 pb-6">
-        <FilterListPageSkeleton groups={[3, "range", 8, 3]} sortLabel={`${t("myProducts.dateAdded")}: ${t("search.newestFirst")}`}>
+        {/* Status (3 fixed options), price, brand (capped at 8, the rest behind
+            "See N more"), the members who created products (usually one). */}
+        <FilterListPageSkeleton
+          groups={[3, "range", 8, 1]}
+          labels={[t("products.status"), `${t("myProducts.price")} ($)`, t("products.brand"), t("products.createdBy")]}
+          options={[[t("myProducts.draft"), t("myProducts.published"), t("myProducts.archived")]]}
+          more={[undefined, undefined, 8, undefined]}
+          sortLabel={`${t("myProducts.dateAdded")}: ${t("search.newestFirst")}`}
+        >
           <ProductTableSkeleton showActions />
         </FilterListPageSkeleton>
       </div>

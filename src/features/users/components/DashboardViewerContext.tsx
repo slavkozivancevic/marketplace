@@ -35,3 +35,19 @@ export function DashboardViewerProvider({
 export function useDashboardViewer(): DashboardViewer | null {
   return useContext(DashboardViewerContext);
 }
+
+const AdminViewerNameContext = createContext<string | null>(null);
+
+/**
+ * The admin shell's counterpart: the name the admin home greets, provided by
+ * the admin layout so the home's skeleton greets the same name - the line
+ * wraps on a phone exactly where the loaded one does.
+ */
+export function AdminViewerNameProvider({ name, children }: { name: string | null; children: React.ReactNode }) {
+  return <AdminViewerNameContext.Provider value={name}>{children}</AdminViewerNameContext.Provider>;
+}
+
+/** The admin's name, or null outside the admin layout or when it has none. */
+export function useAdminViewerName(): string | null {
+  return useContext(AdminViewerNameContext);
+}

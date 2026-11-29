@@ -15,29 +15,13 @@ import { countryName, foldForSearch } from "@/lib/i18n/countries";
 import { deletePriceMarketAction, duplicatePriceMarketAction } from "../actions/priceMarkets";
 import type { PriceMarketListItem } from "../db/markets";
 import { getPriceMarketName } from "../utils/markets";
-import { PRICE_MARKET_COLS } from "./PriceMarketTableSkeleton";
+import { PRICE_MARKET_COLS, PriceMarketTableHeader as Header } from "./PriceMarketTableSkeleton";
 import { priceMarketShapeKey, type PriceMarketFormShape } from "./PriceMarketFormSkeleton";
 import { setRouteShape } from "@/lib/navigation/routeShape";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/IconButton";
 
 const COLS = PRICE_MARKET_COLS;
-
-function Header() {
-  const t = useTranslations("priceMarkets");
-  return (
-    <div
-      role="row"
-      className="grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground bg-background rounded-t-lg sticky top-0 z-10 min-w-fit"
-      style={{ gridTemplateColumns: COLS }}
-    >
-      <div role="columnheader">{t("name")}</div>
-      <div role="columnheader">{t("countries")}</div>
-      <div role="columnheader" className="text-right">{t("rules")}</div>
-      <div role="columnheader" className="text-right pr-2.5">{t("actions")}</div>
-    </div>
-  );
-}
 
 type Row = { market: PriceMarketListItem; name: string; countryNames: string[] };
 

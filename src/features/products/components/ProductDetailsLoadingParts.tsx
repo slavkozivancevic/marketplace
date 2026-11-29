@@ -7,8 +7,10 @@ import { getPathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { PageHeader } from "@/components/PageHeader";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/seo/Breadcrumbs";
-import { SkeletonBreadcrumbs, SkeletonButton } from "@/components/ui/skeleton";
-import { productDetailsHint } from "@/features/products/productDetailsHint";
+import { Link } from "@/i18n/navigation";
+import { Button } from "@/components/ui/button";
+import { SkeletonButton } from "@/components/ui/skeleton";
+import { productDetailsHint, productTitleHint } from "@/features/products/productDetailsHint";
 import { getProductTitle } from "@/features/products/utils/translations";
 import { ProductBasicInfoCard, type BasicInfoSource } from "./ProductBasicInfoCard";
 
@@ -65,8 +67,8 @@ export function HintedBasicInfo({
 /**
  * The detail page's header while it loads. With the clicked row's product it
  * is the loaded header: the product's title as the heading and the last crumb.
- * Without one it is the page's generic title, over placeholder crumbs (the
- * route's loading.tsx) or the generic crumb (the page's own fallback).
+ * Without one it is the page's generic title over the generic crumb - real
+ * text, so the trail wraps like the loaded one on a phone.
  */
 export function ProductDetailLoadingHeader({
   area,
@@ -74,7 +76,6 @@ export function ProductDetailLoadingHeader({
   genericTitle,
   genericCrumb,
   description,
-  placeholderCrumbs = false,
   children,
 }: {
   area: "admin" | "dashboard";
@@ -82,7 +83,6 @@ export function ProductDetailLoadingHeader({
   genericTitle: string;
   genericCrumb: string;
   description: string;
-  placeholderCrumbs?: boolean;
   children?: ReactNode;
 }) {
   const locale = useLocale() as Locale;
@@ -100,16 +100,77 @@ export function ProductDetailLoadingHeader({
 
   return (
     <div className="shrink-0 px-6 pt-2 sticky-header-bg">
-      {product || !placeholderCrumbs ? (
-        <Breadcrumbs
-          items={[...baseCrumbs, { name: title || genericCrumb, href: detailHref }]}
-          seo={false}
-        />
-      ) : (
-        <SkeletonBreadcrumbs segments={baseCrumbs.length + 1} />
-      )}
+      <Breadcrumbs items={[...baseCrumbs, { name: title || genericCrumb, href: detailHref }]} seo={false} />
       <PageHeader title={product ? title : genericTitle} description={description}>
         {children}
+      </PageHeader>
+    </div>
+  );
+}
+
+/**
+ * The header of a product's edit or history page while it loads. A loading.tsx
+ * gets no params, but this client part reads the id from the URL and the title
+ * from the list row that recorded the product, so the trail, the heading and
+ * the "Back to product" button are the loaded ones - with the generic crumb
+ * and the title-less wording when nothing recorded the product.
+ */
+export function ProductSubpageLoadingHeader({
+  area,
+  page,
+}: {
+  area: "admin" | "dashboard";
+  page: "edit" | "history";
+}) {
+  const t = useTranslations();
+  const tCrumbs = useTranslations("breadcrumbs");
+  const locale = useLocale() as Locale;
+  const { id = "", product } = useHintedProduct();
+  const title = (product ? getProductTitle(product, locale) : productTitleHint(id)) ?? "";
+  const admin = area === "admin";
+  const detail = admin
+    ? ({ pathname: "/admin/products/[id]", params: { id } } as const)
+    : ({ pathname: "/dashboard/my-products/[id]", params: { id } } as const);
+  const self =
+    page === "history"
+      ? ({ pathname: "/admin/products/[id]/history", params: { id } } as const)
+      : admin
+        ? ({ pathname: "/admin/products/[id]/edit", params: { id } } as const)
+        : ({ pathname: "/dashboard/my-products/[id]/edit", params: { id } } as const);
+  const items: BreadcrumbItem[] = [
+    admin
+      ? { name: tCrumbs("admin"), href: getPathname({ href: "/admin", locale }) }
+      : { name: tCrumbs("dashboard"), href: getPathname({ href: "/dashboard", locale }) },
+    admin
+      ? { name: tCrumbs("adminProducts"), href: getPathname({ href: "/admin/products", locale }) }
+      : { name: tCrumbs("myProducts"), href: getPathname({ href: "/dashboard/my-products", locale }) },
+    { name: title || tCrumbs("productDetails"), href: getPathname({ href: detail, locale }) },
+    { name: tCrumbs(page === "history" ? "history" : "editProduct"), href: getPathname({ href: self, locale }) },
+  ];
+  const heading =
+    page === "history"
+      ? t("admin.productHistory")
+      : admin
+        ? title
+          ? t("admin.editProduct", { title })
+          : t("admin.editProductLoading")
+        : t("myProducts.edit");
+  const description =
+    page === "history"
+      ? title
+        ? t("admin.productHistoryDesc", { title })
+        : t("admin.loadingHistory")
+      : admin
+        ? t("admin.editProductDesc")
+        : t("myProducts.editDesc");
+
+  return (
+    <div className="shrink-0 px-6 pt-2 sticky-header-bg">
+      <Breadcrumbs items={items} seo={false} />
+      <PageHeader title={heading} description={description}>
+        <Button asChild variant="outline">
+          <Link href={detail}>{admin ? t("admin.backToProduct") : t("myProducts.backToProduct")}</Link>
+        </Button>
       </PageHeader>
     </div>
   );

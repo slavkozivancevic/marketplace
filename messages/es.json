@@ -2213,6 +2213,7 @@
     "priceRuleLimitReached": "Un producto puede tener como máximo {max} reglas de precio.",
     "categoryHasChildren": "Este departamento todavía tiene {count} subcategorías. Muévelas o elimínalas primero.",
     "categoryHasProducts": "Esta categoría todavía contiene {count} productos. Muévelos a otra categoría primero.",
+    "categoryParentCycle": "Una categoría no puede quedar debajo de sí misma ni de una de sus propias subcategorías. Elige otra categoría superior.",
     "attributeInUse": "Este atributo todavía tiene {count} valores en productos. Quítalo de esos productos primero.",
     "brandInUse": "Esta marca todavía la usan {count} productos. Reasígnalos o elimínalos primero.",
     "returnNotEligible": "Este pedido no es elegible para una devolución.",

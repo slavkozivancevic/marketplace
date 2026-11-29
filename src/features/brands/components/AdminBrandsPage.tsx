@@ -14,36 +14,16 @@ import { ActionButton } from "@/components/ActionButton";
 import { deleteBrandAction, duplicateBrandAction } from "../actions/brands";
 import type { BrandListItem } from "../db/brands";
 import { setRouteShape } from "@/lib/navigation/routeShape";
+import { DEFAULT_LOCALE } from "@/i18n/config";
 import { brandShapeKey, type BrandFormShape } from "./BrandFormSkeleton";
 import { getBrandDescription, getBrandName, getBrandSlug } from "../utils/translations";
-import { BRAND_COLS } from "./BrandTableSkeleton";
+import { BRAND_COLS, BrandTableHeader } from "./BrandTableSkeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/IconButton";
 
 // Column layout (logo | name | slug | description | products | actions) is
 // owned by the skeleton module so the two can never drift.
 const COLS = BRAND_COLS;
-
-function BrandTableHeader() {
-  const t = useTranslations();
-  return (
-    <div
-      role="row"
-      className="grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground bg-background rounded-t-lg sticky top-0 z-10 min-w-fit"
-      style={{ gridTemplateColumns: COLS }}
-    >
-      <div role="columnheader">{t("brands.logo")}</div>
-      <div role="columnheader">{t("brands.name")}</div>
-      <div role="columnheader">{t("brands.slug")}</div>
-      <div role="columnheader">{t("brands.description")}</div>
-      <div role="columnheader" className="text-right">{t("brands.products")}</div>
-      {/* pr-2.5 (10px) aligns the label with the trash icon's visible right
-          edge - the icon Button is 36px with a 16px glyph, so the rightmost
-          icon stops 10px before the cell's right border. */}
-      <div role="columnheader" className="text-right pr-2.5">{t("brands.actions")}</div>
-    </div>
-  );
-}
 
 function BrandTableRow({
   brand,
@@ -231,6 +211,7 @@ export function AdminBrandsPage({ brands }: { brands: BrandListItem[] }) {
     if (!brand) return;
     const shape: BrandFormShape = {
       descriptions: Object.fromEntries(brand.translations.map((tr) => [tr.locale, tr.description])),
+      slugs: brand.translations.filter((tr) => tr.locale !== DEFAULT_LOCALE && tr.slug).map((tr) => tr.locale),
     };
     setRouteShape(brandShapeKey(targetId), shape);
   };

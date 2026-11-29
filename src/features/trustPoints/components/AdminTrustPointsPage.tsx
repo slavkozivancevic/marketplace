@@ -15,30 +15,13 @@ import { deleteTrustPointAction, duplicateTrustPointAction } from "../actions/tr
 import type { TrustPointListItem } from "../db/trustPoints";
 import { getTrustPointLabel } from "../utils/translations";
 import { TRUST_POINT_FALLBACK_ICON, TRUST_POINT_ICONS } from "../icons";
-import { TRUST_POINT_COLS } from "./TrustPointTableSkeleton";
+import { TRUST_POINT_COLS, TrustPointTableHeader } from "./TrustPointTableSkeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/IconButton";
 
 // Column layout (label | icon | order | status | actions) is owned by the
 // skeleton module so the two can never drift.
 const COLS = TRUST_POINT_COLS;
-
-function TrustPointTableHeader() {
-  const t = useTranslations("trustPoints");
-  return (
-    <div
-      role="row"
-      className="grid items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground bg-background rounded-t-lg sticky top-0 z-10 min-w-fit"
-      style={{ gridTemplateColumns: COLS }}
-    >
-      <div role="columnheader">{t("label")}</div>
-      <div role="columnheader">{t("icon")}</div>
-      <div role="columnheader" className="text-right">{t("order")}</div>
-      <div role="columnheader" className="text-center">{t("status")}</div>
-      <div role="columnheader" className="text-right pr-2.5">{t("actions")}</div>
-    </div>
-  );
-}
 
 function TrustPointTableRow({
   point,

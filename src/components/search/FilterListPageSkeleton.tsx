@@ -29,11 +29,20 @@ import {
  */
 export function FilterListPageSkeleton({
   groups,
+  labels,
+  options,
+  more,
   sortLabel,
   children,
 }: {
   /** Filter groups in page order - see <SkeletonFilterSidebar>. */
   groups: (number | "range")[];
+  /** Each group's real label - see <SkeletonFilterSidebar>. */
+  labels?: (string | undefined)[];
+  /** A fixed option set's labels per group - see <SkeletonFilterSidebar>. */
+  options?: (string[] | undefined)[];
+  /** Each group's "See N more" count - see <SkeletonFilterSidebar>. */
+  more?: (number | undefined)[];
   /**
    * The sort label the page opens with ("Date added: Newest first"), so the
    * sort placeholder is exactly as wide as the loaded control.
@@ -44,7 +53,7 @@ export function FilterListPageSkeleton({
 }) {
   return (
     <div className="flex gap-6 flex-1 min-h-0">
-      <SkeletonFilterSidebar groups={groups} />
+      <SkeletonFilterSidebar groups={groups} labels={labels} options={options} more={more} />
       <div className="flex-1 min-w-0 flex flex-col gap-4 min-h-0">
         {/* These pages use <SearchToolbar>, not the storefront's bar. */}
         <SkeletonSearchToolbar variant="list" sortLabel={sortLabel} />

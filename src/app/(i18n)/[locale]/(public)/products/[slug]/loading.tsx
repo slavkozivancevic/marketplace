@@ -1,12 +1,9 @@
+import { getTranslations } from "next-intl/server";
+import { ProductPageLoadingHeader } from "@/features/products/components/ProductPageLoadingHeader";
 import { Footer } from "@/components/layout/footer";
 import { ProductGallerySkeleton } from "@/features/products/components/ProductGallerySkeleton";
-import {
-  Skeleton,
-  SkeletonArray,
-  SkeletonBreadcrumbs,
-  SkeletonButton,
-  SkeletonPageHeader,
-} from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ProductPurchaseLoadingCard } from "@/features/products/components/ProductPurchaseLoadingCard";
 
 /**
  * Mirrors the real product detail page box for box, measured against a
@@ -16,28 +13,19 @@ import {
  *   left    - ProductImageCarousel: the h-96 main frame and, for two or more
  *             items, the 64px thumbnail strip (ProductGallerySkeleton - the
  *             count comes from the link that started the navigation)
- *   right   - ProductPurchaseSection's Card (py-4, content px-4 pt-6
- *             space-y-4): price row (h-9), brand (h-5), tags (h-5), four trust
- *             lines (space-y-1.5), AddToCart (option label + pills, stock line,
- *             quantity + add-to-cart row), message-seller button (h-8)
+ *   right   - ProductPurchaseLoadingCard: ProductPurchaseSection's Card,
+ *             drawing only the rows the clicked card says this product has
  *   below   - description / specifications tabs (space-y-10 under the grid),
  *             then the reviews section (mt-12). The related / recently-viewed
  *             carousels are data-dependent, so no skeleton - promising content
  *             that may never come is worse than none.
  * Change the real page and this file together, and re-measure.
  */
-export default function ProductDetailLoading() {
+export default async function ProductDetailLoading() {
+  const t = await getTranslations("products");
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <div className="shrink-0 px-6 pt-2 sticky-header-bg">
-        <SkeletonBreadcrumbs segments={3} />
-        <SkeletonPageHeader
-          titleWidth="w-64"
-          descriptionWidth="w-[36rem] max-w-full"
-          descriptionLinesOnPhone={2}
-          actions={<SkeletonButton className="w-36" />}
-        />
-      </div>
+      <ProductPageLoadingHeader />
       <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
         <div className="flex-1 px-6 pb-6">
           <div className="space-y-10">
@@ -48,62 +36,27 @@ export default function ProductDetailLoading() {
               </div>
 
               {/* Purchase card */}
-              <div className="space-y-6">
-                <div className="rounded-xl bg-card ring-1 ring-foreground/10 py-4">
-                  <div className="px-4 pt-6 space-y-4">
-                    {/* price (text-3xl) + share and wishlist */}
-                    <div className="flex h-9 items-center justify-between gap-3">
-                      <Skeleton className="h-9 w-40" />
-                      <div className="flex items-center gap-1">
-                        <Skeleton className="h-8 w-8 rounded-full" />
-                        <Skeleton className="h-8 w-8 rounded-full" />
-                      </div>
-                    </div>
-                    {/* brand */}
-                    <div className="flex h-5 items-center">
-                      <Skeleton className="h-4 w-32" />
-                    </div>
-                    {/* tags */}
-                    <div className="flex h-5 items-center">
-                      <Skeleton className="h-4 w-44" />
-                    </div>
-                    {/* warranty, free delivery, lead time, returns */}
-                    <div className="space-y-1.5">
-                      <SkeletonArray amount={4}>
-                        <div className="flex h-5 items-center">
-                          <Skeleton className="h-4 w-52" />
-                        </div>
-                      </SkeletonArray>
-                    </div>
-                    {/* AddToCart */}
-                    <div className="space-y-4">
-                      <div>
-                        <div className="mb-2.5 flex h-5 items-center">
-                          <Skeleton className="h-4 w-24" />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Skeleton className="h-8.5 w-20 rounded-md" />
-                        </div>
-                      </div>
-                      <div className="flex h-5 items-center">
-                        <Skeleton className="h-4 w-20" />
-                      </div>
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                        <Skeleton className="h-9 w-28 rounded-md" />
-                        <Skeleton className="h-9 w-full sm:flex-1 rounded-md" />
-                      </div>
-                    </div>
-                    {/* message seller */}
-                    <Skeleton className="h-8 w-full rounded-md" />
-                  </div>
-                </div>
-              </div>
+              <ProductPurchaseLoadingCard />
             </div>
 
             {/* Description / specifications tabs */}
             {/* Tabs root is flex-col gap-2; TabsContent is text-sm pt-4. */}
             <div className="flex flex-col gap-2">
-              <Skeleton className="h-8 w-36 rounded-lg" />
+              {/* <TabsList> (`h-8 p-[3px] bg-muted`) with both triggers, their
+                  real labels transparent. The specifications tab shows for
+                  any product with a brand, warranty, origin or attribute -
+                  nearly all of them. */}
+              <div className="inline-flex h-8 w-fit items-center justify-center rounded-lg bg-muted p-0.75">
+                {[t("tabDescription"), t("tabSpecifications")].map((label) => (
+                  <div
+                    key={label}
+                    data-slot="skeleton"
+                    className="flex h-[calc(100%-1px)] flex-1 animate-pulse items-center justify-center rounded-md border border-transparent bg-background/60 px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-transparent select-none"
+                  >
+                    {label}
+                  </div>
+                ))}
+              </div>
               {/* The description paragraph: three lines on a desktop, six on a
                   phone; each row is one line box of the same type (h-lh). */}
               <div className="pt-4 text-sm max-w-3xl">

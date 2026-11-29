@@ -1,3 +1,4 @@
+import { AdminWelcomeLine } from "@/features/users/components/AdminWelcomeLine";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getPathname } from "@/i18n/navigation";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
@@ -36,6 +37,7 @@ export default async function AdminHomeLoading() {
           />
         }
         title={t("admin.title")}
+        subtitle={<AdminWelcomeLine />}
       />
       <div aria-hidden className="flex-1 overflow-y-auto min-h-0 px-6 py-6 space-y-8">
         <div>

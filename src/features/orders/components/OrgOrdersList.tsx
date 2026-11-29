@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useInfiniteVirtualList } from "@/components/infinite/useInfiniteVirtualList";
 import { OrgOrderTableRow } from "./OrgOrderTableRow";
 // Grid template is owned by the skeleton module so the two can never drift.
-import { ORG_ORDER_COLS, OrderSkeletonRow } from "./OrderTableSkeleton";
+import { ORG_ORDER_COLS, OrderSkeletonRow, OrgOrderTableHeader } from "./OrderTableSkeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Link } from "@/i18n/navigation";
 import type { OrgOrderListItem } from "../db/orgOrders";
@@ -34,23 +34,6 @@ function buildFetcher(filters: OrgOrderFilters, get: ReturnType<typeof useOrgSco
 }
 
 const COL = ORG_ORDER_COLS;
-
-function OrgOrderTableHeader({ t }: { t: ReturnType<typeof useTranslations> }) {
-  return (
-    <div
-      role="row"
-      className={`grid ${COL} items-center gap-4 border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit`}
-    >
-      <div role="columnheader">{t("orderId")}</div>
-      <div role="columnheader">{t("date")}</div>
-      <div role="columnheader">{t("time")}</div>
-      <div role="columnheader">{t("items")}</div>
-      <div role="columnheader">{t("buyer")}</div>
-      <div role="columnheader" className="text-right">{t("subtotal")}</div>
-      <div role="columnheader" className="text-center">{t("status")}</div>
-    </div>
-  );
-}
 
 export function OrgOrdersList({
   filters,
@@ -88,7 +71,7 @@ export function OrgOrdersList({
   if (query.status === "pending" || isOrgChangedError(query.error)) {
     return (
       <TableScroll>
-        <OrgOrderTableHeader t={t} />
+        <OrgOrderTableHeader />
         {Array.from({ length: 8 }).map((_, i) => (
           <OrderSkeletonRow key={i} cols={COL} withBuyer />
         ))}
@@ -128,7 +111,7 @@ export function OrgOrdersList({
   if (!query.hasNextPage) {
     return (
       <TableScroll ref={parentRef} locked={isPlaceholderData}>
-        <OrgOrderTableHeader t={t} />
+        <OrgOrderTableHeader />
         {items.map((order) => (
           <OrgOrderTableRow key={order.id} order={order} />
         ))}
@@ -139,7 +122,7 @@ export function OrgOrdersList({
   // Large dataset - virtualized
   return (
     <TableScroll ref={parentRef} locked={isPlaceholderData}>
-      <OrgOrderTableHeader t={t} />
+      <OrgOrderTableHeader />
       <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
         {virtualizer.getVirtualItems().map((vRow) => {
           if (isSentinelIndex(vRow.index)) {

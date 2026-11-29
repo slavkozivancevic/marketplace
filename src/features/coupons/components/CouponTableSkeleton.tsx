@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslations } from "next-intl";
+import { Skeleton, SKELETON_FILL_ROWS, SkeletonSortTrigger } from "@/components/ui/skeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 
 /**
@@ -36,53 +37,68 @@ export function CouponSkeletonRow() {
   );
 }
 
-/** Full coupons table placeholder, header included. */
-export function CouponTableSkeleton({ rows = 10 }: { rows?: number }) {
+/**
+ * The table's header row - the real one, also rendered by <CouponsView>, so
+ * the loading table's header IS the loaded one. The header is `p-3` while the
+ * rows are `px-3 py-2.5`: the two genuinely differ.
+ */
+export function CouponTableHeader() {
+  const t = useTranslations("coupons");
+  return (
+    <div
+      role="row"
+      className={cn(
+        COUPON_COLS,
+        "border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
+      )}
+    >
+      <div role="columnheader">{t("table.code")}</div>
+      <div role="columnheader">{t("table.discount")}</div>
+      <div role="columnheader">{t("table.minOrder")}</div>
+      <div role="columnheader">{t("table.usage")}</div>
+      <div role="columnheader">{t("table.perUser")}</div>
+      <div role="columnheader">{t("table.expires")}</div>
+      <div role="columnheader">{t("table.status")}</div>
+      <div role="columnheader" className="text-right pr-2">{t("table.actions")}</div>
+    </div>
+  );
+}
+
+/**
+ * <CouponsView>'s filter row while it loads: the search, the status select
+ * showing "All" and the sort trigger showing the default order - each the real
+ * control's box with its real label, so the row wraps where the loaded one does.
+ */
+export function CouponFiltersSkeleton() {
+  const t = useTranslations("coupons");
+  const tSearch = useTranslations("search");
+  return (
+    <div className="flex flex-wrap items-center gap-3 mb-4">
+      <div className="relative flex-1 min-w-40 max-w-sm">
+        <Skeleton className="h-8 w-full rounded-lg" />
+      </div>
+      {/* The trigger's `h-9` loses to the select's own `data-[size=default]:h-8`. */}
+      <SkeletonSortTrigger
+        label={t("filterAll")}
+        className="min-w-0 max-w-[45vw] justify-between sm:max-w-none sm:min-w-36"
+        noIcon
+      />
+      <SkeletonSortTrigger
+        label={`${t("sortCreated")}: ${tSearch("newestFirst")}`}
+        className="max-w-[45vw] sm:max-w-none"
+      />
+    </div>
+  );
+}
+
+/** Full coupons table placeholder, header included. The rows fill the table. */
+export function CouponTableSkeleton({ rows = SKELETON_FILL_ROWS }: { rows?: number }) {
   return (
     <TableScroll>
-      <div
-        role="row"
-        // NOTE: the header is `p-3` while the rows are `px-3 py-2.5` - the two
-        // genuinely differ in the real table, so don't "harmonise" them here.
-        className={cn(
-          COUPON_COLS,
-          "border-b p-3 shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit",
-        )}
-      >
-        <HeaderCell className="w-12" />
-        <HeaderCell className="w-14" />
-        <HeaderCell className="w-16" />
-        <HeaderCell className="w-12" />
-        <HeaderCell className="w-14" />
-        <HeaderCell className="w-14" />
-        <HeaderCell className="w-12" />
-        <HeaderCell className="w-12" align="end" cellClassName="pr-2" />
-      </div>
+      <CouponTableHeader />
       {Array.from({ length: rows }, (_, i) => (
         <CouponSkeletonRow key={i} />
       ))}
     </TableScroll>
-  );
-}
-
-function HeaderCell({
-  className,
-  align = "start",
-  cellClassName,
-}: {
-  className?: string;
-  align?: "start" | "end";
-  cellClassName?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex h-5 items-center",
-        align === "end" && "justify-end",
-        cellClassName,
-      )}
-    >
-      <Skeleton className={cn("h-3.5", className)} />
-    </div>
   );
 }

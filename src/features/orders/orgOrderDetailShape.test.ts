@@ -12,7 +12,7 @@ function input(over: {
   part?: Partial<Input["part"]>;
   txns?: Input["txns"];
   canManage?: boolean;
-  returnsCount?: number;
+  returns?: Input["returns"];
 }): Input {
   return {
     order: {
@@ -32,7 +32,7 @@ function input(over: {
       shippingState: null,
       shippingPostalCode: "00000",
       shippingCountry: "RS",
-      items: [{ variant: null }],
+      items: [{ id: "i1", price: 1000, quantity: 1, product: { translations: [{ locale: "en", title: "Tote Bag" }] }, variant: null }],
       ...over.order,
     },
     part: {
@@ -51,7 +51,7 @@ function input(over: {
     organizationId: ORG,
     orgSubtotal: 1000,
     hasActiveReturn: false,
-    returnsCount: over.returnsCount ?? 0,
+    returns: over.returns ?? [],
     canManage: over.canManage ?? true,
   };
 }
@@ -136,12 +136,38 @@ describe("buildOrgOrderDetailShape", () => {
   });
 
   it("draws no management cards for a read-only member", () => {
-    const shape = buildOrgOrderDetailShape(input({ canManage: false, returnsCount: 2 }));
+    const shape = buildOrgOrderDetailShape(
+      input({ canManage: false, returns: [{ status: "REQUESTED", reason: null, refundAmount: null, items: [] }] }),
+    );
 
     expect(shape.canManage).toBe(false);
     expect(shape.action).toEqual({ paymentReceived: false, cancel: false });
     expect(shape.shipment).toBeNull();
-    expect(shape.returnsCount).toBe(0);
+    expect(shape.returns).toEqual([]);
+  });
+
+  it("names each return line as the order names it, with the reason and the refund", () => {
+    const shape = buildOrgOrderDetailShape(
+      input({
+        returns: [
+          {
+            status: "REFUNDED",
+            reason: "Pola stvari bih vratio",
+            refundAmount: 2421852,
+            items: [{ orderItemId: "i1", quantity: 2 }],
+          },
+        ],
+      }),
+    );
+
+    expect(shape.returns).toEqual([
+      {
+        status: "REFUNDED",
+        lines: [{ title: "Tote Bag", variantLabel: null, quantity: 2 }],
+        reason: "Pola stvari bih vratio",
+        refundAmount: 2421852,
+      },
+    ]);
   });
 
   it("reads this seller's delivery charge out of the per-seller split", () => {

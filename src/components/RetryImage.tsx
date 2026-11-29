@@ -135,9 +135,6 @@ export function RetryImage({
 
   return (
     <>
-      {showShimmer && !loaded && (
-        <div className="absolute inset-0 z-10 skeleton-shimmer pointer-events-none" />
-      )}
       {showFallback && failed && <ImageUnavailable />}
       <Image
         {...props}
@@ -166,6 +163,13 @@ export function RetryImage({
           }, delay);
         }}
       />
+      {/* After the image, with no z-index: it covers the image by source order
+          alone, so whatever the caller draws over the frame AFTER this (a
+          brand chip, a ribbon, a wishlist button) stays visible while it
+          loads. A `z-10` here used to lift it over those too. */}
+      {showShimmer && !loaded && (
+        <div className="absolute inset-0 skeleton-shimmer pointer-events-none" />
+      )}
     </>
   );
 }

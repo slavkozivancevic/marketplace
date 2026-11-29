@@ -35,7 +35,7 @@ import {
 } from "../auditDiff";
 // Grid template + row placeholder are owned by the skeleton module so the real
 // table and its loading state can never describe different columns.
-import { AUDIT_COLS as GRID, AuditSkeletonRow as SkeletonRow } from "./AuditTableSkeleton";
+import { AUDIT_COLS as GRID, AuditSkeletonRow as SkeletonRow, AuditTableHeader } from "./AuditTableSkeleton";
 import { TableScroll } from "@/components/ui/table-scroll";
 
 // Radix Select can't use an empty-string item value, so "all" is the sentinel.
@@ -223,14 +223,7 @@ export function AuditLogView({
     });
 
   const Header = (
-    <div role="row" className={cn(GRID, "items-center border-b p-3 text-sm font-medium text-muted-foreground shrink-0 bg-background rounded-t-lg sticky top-0 z-10 min-w-fit")}>
-      <div role="columnheader">{t("colDate")}</div>
-      <div role="columnheader">{t("colTime")}</div>
-      <div role="columnheader">{t("colActor")}</div>
-      <div role="columnheader">{t("colAction")}</div>
-      <div role="columnheader">{t("colEntity")}</div>
-      <div role="columnheader">{t("colDetails")}</div>
-    </div>
+    <AuditTableHeader />
   );
 
   // Selected-value labels, computed once here so the trigger can wrap them in

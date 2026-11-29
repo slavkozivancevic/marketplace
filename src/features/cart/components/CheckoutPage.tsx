@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useForm, useFormState, useWatch } from "react-hook-form";
 import { useZodResolver } from "@/i18n/useZodResolver";
 import { useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { CreditCard, Truck, ShoppingBag, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,11 @@ import { CountrySelect } from "@/features/products/components/CountrySelect";
 import { useViewerMarket } from "@/providers/MarketProvider";
 import { pressText } from "@/components/ui/pressable";
 import { shippingSchema, type ShippingForm } from "../schema/shipping";
+import { setRouteShape } from "@/lib/navigation/routeShape";
+import { formatPrice } from "@/lib/currency";
+import { shippingCountryLabel } from "@/lib/i18n/countries";
+import { localizedVariantLabel, pickLocalized } from "../utils/variantOptions";
+import { checkoutSuccessShapeKey, type CheckoutSuccessShape } from "./CheckoutSuccessSkeleton";
 
 type PaymentMethod = "card" | "cod";
 
@@ -46,7 +51,8 @@ export function CheckoutPage() {
   const { items } = useCartStore();
   // See CartDrawer: per-line stored amounts, summed - never one conversion of
   // the USD total.
-  const { amount: moneyAmount } = useMoney();
+  const { amount: moneyAmount, currency } = useMoney();
+  const locale = useLocale();
   const codAvailable = items.every((i) => i.requiresShipping);
   const [method, setMethod] = useState<PaymentMethod>("card");
   const [isPending, startTransition] = useTransition();
@@ -262,6 +268,34 @@ export function CheckoutPage() {
         toast.error(result.message);
         return;
       }
+      // The confirmation skeleton draws this order's rows, not a guess.
+      // Formatted the way the confirmation page formats the stored order.
+      const money = (n: number) => formatPrice(n, currency, locale);
+      const subtotal = items.reduce((sum, i) => sum + moneyAmount(i.priceMoney) * i.quantity, 0);
+      const discount = applied?.discount ?? 0;
+      setRouteShape(checkoutSuccessShapeKey(result.orderId), {
+        items: items.map((i) => {
+          const unit = moneyAmount(i.priceMoney);
+          return {
+            title: pickLocalized(i.productTitleI18n, locale, i.productTitle),
+            variant: localizedVariantLabel(i.variantOptions, locale, i.variantLabel),
+            unitLine: `${money(unit)} × ${i.quantity}`,
+            lineTotal: money(unit * i.quantity),
+          };
+        }),
+        subtotal: money(subtotal),
+        discount: discount > 0 ? money(discount) : null,
+        couponCode: discount > 0 ? (applied?.code ?? null) : null,
+        shipping: shipping.total > 0 ? money(shipping.total) : null,
+        total: money(subtotal - discount + shipping.total),
+        address: [
+          data.name,
+          data.line1,
+          data.line2?.trim() || null,
+          [data.city, data.state, data.postalCode].filter(Boolean).join(", "),
+          data.country ? shippingCountryLabel(data.country, locale) : null,
+        ].filter((line): line is string => !!line),
+      } satisfies CheckoutSuccessShape);
       router.push({
         pathname: "/checkout/success",
         query: { order_id: result.orderId },
