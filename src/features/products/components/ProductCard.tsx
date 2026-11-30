@@ -35,7 +35,9 @@ import { getTagName } from "@/features/tags/utils/translations";
 import { StarRating } from "@/features/reviews/components/StarRating";
 import { WishlistButton } from "@/features/wishlist/components/WishlistButton";
 import { useMoney } from "@/lib/useMoney";
-import { useMarketListItem } from "@/providers/MarketProvider";
+import { useMarketListItem, useViewerMarket } from "@/providers/MarketProvider";
+import { variantPricesForViewer } from "@/features/priceMarkets/utils/viewerPrices";
+import { countryName } from "@/lib/i18n/countries";
 import { MarketPriceNote } from "@/features/priceMarkets/components/MarketPriceNote";
 import { cn } from "@/lib/utils";
 import { rememberProductHeader, rememberProductMediaCount, rememberProductPurchase } from "@/features/products/productPageHint";
@@ -184,6 +186,8 @@ export function ProductCard({
 }) {
   // The payload is viewer-neutral; this is the price for the viewer's market.
   const product = useMarketListItem(neutralProduct);
+  const viewer = useViewerMarket();
+  const tMarkets = useTranslations("priceMarkets");
   // Stored per-currency amounts. No rate on the display path.
   const { format, formatOf, amount: moneyAmount } = useMoney();
   const locale = useLocale();
@@ -221,18 +225,26 @@ export function ProductCard({
             shortDescription: localShortDescription ?? null,
             description: localDescription,
           });
-          // A variant product's page prices the variant it opens on (with the
-          // product's "was" price when that variant has none), not the card's.
-          const picker = product.variantPicker;
-          const shownMoney = picker?.active?.priceMoney ?? product.priceMoney;
-          const wasMoney = picker?.active
-            ? picker.active.compareAtPriceMoney
-            : isOnSale
-              ? product.compareAtPriceMoney
-              : null;
+          // What the purchase card's price row will show, as the page decides
+          // it (ProductPurchaseSection): the variant it opens on, priced for
+          // this viewer's market, with the product's "was" price when that
+          // variant has none; the product itself when there is no such variant.
+          const picker = neutralProduct.variantPicker;
+          const variantPrices = picker
+            ? variantPricesForViewer(neutralProduct, picker.prices, viewer)
+            : [];
+          const active = variantPrices.find((v) => v.id === picker?.activeId);
+          const priceSource = active ?? product;
+          const compareAtSource = active && active.compareAtPrice == null ? product : priceSource;
+          const shownMoney = priceSource.priceMoney;
+          const wasMoney =
+            compareAtSource.compareAtPrice != null ? compareAtSource.compareAtPriceMoney : null;
           const now = moneyAmount(shownMoney);
           const was = wasMoney ? moneyAmount(wasMoney) : 0;
           const onSale = wasMoney != null && was > now;
+          const amounts = variantPrices.map((v) => ({ money: v.priceMoney, amount: moneyAmount(v.priceMoney) }));
+          const cheapest = amounts.reduce<(typeof amounts)[number] | null>((m, v) => (!m || v.amount < m.amount ? v : m), null);
+          const dearest = amounts.reduce<(typeof amounts)[number] | null>((m, v) => (!m || v.amount > m.amount ? v : m), null);
           const shipping = product.sellerShipping;
           rememberProductPurchase(productSlug, {
             brandName: product.brand ? localBrandName : null,
@@ -258,10 +270,17 @@ export function ProductCard({
                 : product.stock === null && product.availability !== "untracked",
             stock: product.stock,
             tags: product.tags?.map((pt) => getTagName(pt.tag, locale)),
+            // <MarketPriceNote> under the price row, when a market rule set it.
+            marketNote: priceSource.marketRule
+              ? viewer.country
+                ? tMarkets("priceFor", { country: countryName(viewer.country, locale) })
+                : tMarkets("priceForRegion")
+              : null,
             variants: picker && {
-              priceRange: picker.priceRange
-                ? { min: format(picker.priceRange.min), max: format(picker.priceRange.max) }
-                : null,
+              priceRange:
+                cheapest && dearest && dearest.amount > cheapest.amount
+                  ? { min: format(cheapest.money), max: format(dearest.money) }
+                  : null,
               options: picker.options.map((option) => {
                 const selected = picker.selected[option.id];
                 return {

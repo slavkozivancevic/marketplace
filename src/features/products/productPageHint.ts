@@ -90,6 +90,8 @@ export type ProductPurchaseHint = {
   variants?: PurchaseVariantsHint | null;
   /** The product's tag names in the page locale: the card's "Tags" row. Absent from an older payload. */
   tags?: string[];
+  /** "Price for {country}" under the price row when a market rule set the shown price. */
+  marketNote?: string | null;
 };
 
 export type PurchaseVariantsHint = {

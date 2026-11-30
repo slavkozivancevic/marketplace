@@ -1,59 +1,55 @@
 import { firstInStockVariant } from "@/features/cart/utils/defaultVariant";
-import { publicVariantMoneyFields, type EffectiveColumns } from "@/features/pricing/db/projection";
-import type { MoneySet } from "@/lib/money";
+import {
+  publicVariantMoneyFields,
+  schedulePricing,
+  type EffectiveColumns,
+} from "@/features/pricing/db/projection";
 import type { VariantPicker } from "@/types/types";
 import { buildCompatOptions, buildCompatVariantOptionValues, type AxisVariant } from "./variantCompat";
 
 type PickerVariant = AxisVariant &
-  EffectiveColumns & { id: string; sku: string | null; stock: number };
+  EffectiveColumns & { id: string; sku: string | null; stock: number; effectiveSince: Date | null };
 
-/** What a variant's "was" price falls back to: the product's, as the page reads it. */
-type PickerProduct = {
-  effectiveRuleId: string | null;
-  effectiveCompareAtPriceMoney: unknown;
-  /** The product's public compare-at set (`publicMoneyFields`). */
-  compareAtPriceMoney: MoneySet | null;
-};
+/** What a variant's "was" price falls back to under a price rule: the product's, as the page reads it. */
+type PickerProduct = { effectiveRuleId: string | null; effectiveCompareAtPriceMoney: unknown };
 
 /**
- * What `AddToCart`'s picker and the purchase card's price show when the
- * product page first renders, from a card row's variants. The same steps the
- * page takes, with the same helpers, so the skeleton and the page cannot
- * disagree: the axes in library order, the first in-stock variant in pill
- * order selected, that variant's stock and price (with the product's "was"
- * price when it has none of its own), the "variants from X to Y" range when
- * their prices differ, and the axis-less ("manual") variants' labels. Null for
- * a product without variants.
+ * What `AddToCart`'s picker shows when the product page first renders, from a
+ * card row's variants. The same steps the page takes, with the same helpers,
+ * so the skeleton and the page cannot disagree: the axes in library order, the
+ * first in-stock variant in pill order selected, its stock, and the axis-less
+ * ("manual") variants' labels. Each variant's viewer-neutral price rides along
+ * (as `serializePublicProduct` writes it): the card puts them through the
+ * viewer's market exactly as the page does, for the price row, the "price for
+ * {country}" note and the "variants from X to Y" line. Null without variants.
  */
 export function buildVariantPicker(
   variants: readonly PickerVariant[],
   product: PickerProduct,
 ): VariantPicker | null {
   if (variants.length === 0) return null;
-  const priced = variants.map((v) => ({ v, money: publicVariantMoneyFields({ ...v, costPrice: null }, product) }));
   const options = buildCompatOptions(variants);
-  const optionVariants = priced
-    .filter(({ v }) => v.attributeValues.length > 0)
-    .map((p) => ({ ...p, stock: p.v.stock, optionValues: buildCompatVariantOptionValues(p.v) }));
+  const optionVariants = variants
+    .filter((v) => v.attributeValues.length > 0)
+    .map((v) => ({ id: v.id, stock: v.stock, optionValues: buildCompatVariantOptionValues(v) }));
   const first = options.length > 0 ? firstInStockVariant(options, optionVariants) : undefined;
-
-  // The page compares the shown amounts; the USD mirror orders them the same way.
-  const byPrice = [...priced].sort((a, b) => a.money.price - b.money.price);
-  const min = byPrice[0];
-  const max = byPrice[byPrice.length - 1];
 
   return {
     options,
     selected: Object.fromEntries((first?.optionValues ?? []).map((ov) => [ov.optionId, ov.value])),
+    activeId: first?.id ?? null,
     activeStock: first ? first.stock : null,
-    active: first
-      ? {
-          priceMoney: first.money.priceMoney,
-          compareAtPriceMoney:
-            first.money.compareAtPrice == null ? product.compareAtPriceMoney : first.money.compareAtPriceMoney,
-        }
-      : null,
-    priceRange: max.money.price > min.money.price ? { min: min.money.priceMoney, max: max.money.priceMoney } : null,
+    prices: variants.map((v) => {
+      const money = publicVariantMoneyFields({ ...v, costPrice: null }, product);
+      return {
+        id: v.id,
+        price: money.price,
+        priceMoney: money.priceMoney,
+        compareAtPrice: money.compareAtPrice,
+        compareAtPriceMoney: money.compareAtPriceMoney,
+        schedule: schedulePricing(v),
+      };
+    }),
     manualLabels: variants
       .filter((v) => v.attributeValues.length === 0)
       .map((v) => v.sku ?? `Variant ${v.id.slice(-4)}`),
