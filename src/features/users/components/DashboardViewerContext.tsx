@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { UserRole } from "@/generated/prisma/enums";
+import type { MoneySet } from "@/lib/money";
 
 /**
  * What the dashboard shell already knows about who is looking: the facts that
@@ -17,6 +18,30 @@ export type DashboardViewer = {
   name: string | null;
   hasActiveOrg: boolean;
   canManagePayouts: boolean;
+  /** What decides the organization settings page's rows, for its skeleton. */
+  orgSettings: OrgSettingsShape | null;
+  /**
+   * The active org's open COD balances, when the viewer may see payouts and
+   * the org is verified: the payouts page shows a banner per direction above
+   * its table, so its skeleton draws the same banners with the same amounts.
+   */
+  codBalances: { currency: string; owedAmount: number }[];
+};
+
+/**
+ * The active org's settings page, reduced to what changes its layout: the
+ * verification badge (and the pending notice under it), whether the viewer may
+ * edit (save bars or the "restricted" line), the saved delivery fee and free
+ * delivery threshold (the threshold's whole field block appears only when one
+ * is set), whether a lead time is set (its two inputs) and the member count.
+ */
+export type OrgSettingsShape = {
+  verified: boolean;
+  canEdit: boolean;
+  flatRate: MoneySet | null;
+  freeThreshold: MoneySet | null;
+  leadTime: boolean;
+  memberCount: number;
 };
 
 const DashboardViewerContext = createContext<DashboardViewer | null>(null);

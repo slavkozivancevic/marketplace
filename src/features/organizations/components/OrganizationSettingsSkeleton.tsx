@@ -12,25 +12,38 @@ import {
   SkeletonLabel,
   SkeletonMoneyField,
 } from "@/components/ui/skeleton";
+import type { Currency } from "@/lib/currency-config";
 import type { CurrencyRates, MoneySet } from "@/lib/money";
 import { toMoneyInput } from "@/lib/money-input";
 import { useCurrencyStore } from "@/store/currency";
+import { useDashboardViewer } from "@/features/users/components/DashboardViewerContext";
 
 /**
  * The organization settings page while it loads: the same <Card>s, headers
  * and form rows as the page, every label, title and hint its real copy drawn
  * transparent - so each wraps where the loaded one does - and bars only for
- * the values. It draws the usual state: a verified org whose owner is looking
- * (the forms are editable and saved), a saved flat delivery fee, free delivery
- * and lead time off, one member. The invite cards are an owner's extra and
- * sit below every screen's fold.
+ * the values.
+ *
+ * Which rows the page has depends on the org: verified or not, whether the
+ * viewer may edit, free delivery and a lead time on or off, how many members.
+ * The dashboard layout hands those over (`OrgSettingsShape` on the viewer), so
+ * this draws THIS org's page - a seller with free delivery on used to watch
+ * everything below the delivery fee drop by the threshold field. Without them
+ * it draws the usual state: a verified org whose owner is looking, a saved
+ * flat fee, free delivery and lead time off, one member. The invite cards are
+ * an editor's extra and sit below every screen's fold.
  */
 export function OrganizationSettingsSkeleton() {
   const t = useTranslations("organization");
   const { currency } = useCurrencyStore();
-  // A fee the seller entered in the currency on screen: the field opens on it
-  // untouched, so its block reads "saved amounts", as the loaded one does.
-  const stored: MoneySet = { primary: currency, amounts: { [currency]: 500 }, authored: [currency], rates: {} as CurrencyRates };
+  const shape = useDashboardViewer()?.orgSettings;
+  const verified = shape?.verified ?? true;
+  const canEdit = shape?.canEdit ?? true;
+  const memberCount = Math.max(1, Math.min(shape?.memberCount ?? 1, 20));
+  // The saved fee: the field opens on it untouched, so its block reads "saved
+  // amounts", as the loaded one does.
+  const flatRate = shape?.flatRate ?? enteredIn(currency);
+  const freeThreshold = shape?.freeThreshold ?? null;
 
   return (
     <div aria-hidden className="space-y-6">
@@ -39,16 +52,27 @@ export function OrganizationSettingsSkeleton() {
           <CardTitle>
             <SkeletonCopy>{t("general")}</SkeletonCopy>
           </CardTitle>
-          <Badge className="animate-pulse bg-muted text-transparent">{t("verified")}</Badge>
+          <Badge
+            variant={verified ? "default" : "secondary"}
+            className="animate-pulse bg-muted text-transparent"
+          >
+            {verified ? t("verified") : t("unverified")}
+          </Badge>
         </CardHeader>
         <CardContent>
+          {!verified && (
+            <p className="text-sm mb-4">
+              <SkeletonCopy>{t("pendingVerification")}</SkeletonCopy>
+            </p>
+          )}
           <div className="space-y-4">
             <RequiredFieldsNoteSkeleton />
             <div className="space-y-2">
               <SkeletonLabel label={t("orgName")} required />
               <Skeleton className="h-8 w-full rounded-lg" />
+              {!canEdit && <Restricted />}
             </div>
-            <SkeletonFormFooter mode="edit" />
+            {canEdit && <SkeletonFormFooter mode="edit" />}
           </div>
         </CardContent>
       </Card>
@@ -64,15 +88,22 @@ export function OrganizationSettingsSkeleton() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4 max-w-md">
-            <div className="space-y-1.5">
-              <SkeletonLabel label={t("shippingFlatRate")} />
-              <SkeletonMoneyField value={toMoneyInput(stored)} stored={stored} display={currency} />
-              <p className="text-xs">
-                <SkeletonCopy>{t("shippingFlatRateHint")}</SkeletonCopy>
-              </p>
-            </div>
+            <MoneyRow
+              label={t("shippingFlatRate")}
+              hint={t("shippingFlatRateHint")}
+              stored={flatRate}
+              display={currency}
+            />
             <SwitchRow label={t("shippingFreeEnabled")} hint={t("shippingFreeEnabledHint")} />
-            <SkeletonFormFooter mode="edit" />
+            {freeThreshold && (
+              <MoneyRow
+                label={t("shippingFreeThreshold")}
+                hint={t("shippingFreeThresholdHint")}
+                stored={freeThreshold}
+                display={currency}
+              />
+            )}
+            {canEdit ? <SkeletonFormFooter mode="edit" /> : <Restricted />}
           </div>
         </CardContent>
       </Card>
@@ -89,11 +120,33 @@ export function OrganizationSettingsSkeleton() {
         <CardContent>
           <div className="space-y-4 max-w-md">
             <SwitchRow label={t("leadTimeEnabled")} hint={t("leadTimeEnabledHint")} />
+            {shape?.leadTime && (
+              <div className="flex gap-3">
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <SkeletonLabel label={t("leadTimeMinDays")} />
+                  <Skeleton className="h-8 w-full rounded-lg" />
+                </div>
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <SkeletonLabel label={t("leadTimeMaxDays")} />
+                  <Skeleton className="h-8 w-full rounded-lg" />
+                </div>
+              </div>
+            )}
             <div className="space-y-1.5">
               <SkeletonLabel label={t("returnWindowDays")} required />
               <Skeleton className="h-8 w-full rounded-lg" />
+              <p className="text-xs">
+                <SkeletonCopy>{t("returnWindowDaysHint")}</SkeletonCopy>
+              </p>
             </div>
-            <SkeletonFormFooter mode="edit" />
+            {canEdit ? (
+              <>
+                <RequiredFieldsNoteSkeleton />
+                <SkeletonFormFooter mode="edit" />
+              </>
+            ) : (
+              <Restricted />
+            )}
           </div>
         </CardContent>
       </Card>
@@ -101,24 +154,77 @@ export function OrganizationSettingsSkeleton() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <SkeletonCopy>{t("members", { count: 1 })}</SkeletonCopy>
+            <SkeletonCopy>{t("members", { count: memberCount })}</SkeletonCopy>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            <div className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <Skeleton className="h-3.5 w-40" />
-                <Skeleton className="h-3 w-52" />
+            {Array.from({ length: memberCount }, (_, i) => (
+              <div
+                key={i}
+                className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  <Skeleton className="h-3.5 w-40" />
+                  <Skeleton className="h-3 w-52" />
+                </div>
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                  <Skeleton className="h-8 w-28 rounded-lg" />
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                <Skeleton className="h-8 w-28 rounded-lg" />
-              </div>
-            </div>
+            ))}
+            {!canEdit && (
+              <p className="pt-1 text-xs">
+                <SkeletonCopy>{t("membersManageRestricted")}</SkeletonCopy>
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** A fee entered in the currency on screen - the default when nothing was handed over. */
+function enteredIn(currency: Currency): MoneySet {
+  return {
+    primary: currency,
+    amounts: { [currency]: 500 },
+    authored: [currency],
+    rates: {} as CurrencyRates,
+  };
+}
+
+/** A label over <MoneyField> (opened untouched on the saved set) and its `text-xs` hint. */
+function MoneyRow({
+  label,
+  hint,
+  stored,
+  display,
+}: {
+  label: string;
+  hint: string;
+  stored: MoneySet;
+  display: Currency;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <SkeletonLabel label={label} />
+      <SkeletonMoneyField value={toMoneyInput(stored)} stored={stored} display={display} />
+      <p className="text-xs">
+        <SkeletonCopy>{hint}</SkeletonCopy>
+      </p>
+    </div>
+  );
+}
+
+/** The `text-xs` "only owners and admins" line a member sees in place of a save bar. */
+function Restricted() {
+  const t = useTranslations("organization");
+  return (
+    <p className="text-xs">
+      <SkeletonCopy>{t("editRestricted")}</SkeletonCopy>
+    </p>
   );
 }
 
