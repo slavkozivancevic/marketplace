@@ -12,6 +12,9 @@ import { canManageOrgPayouts } from "@/lib/auth/permissions";
 import { pickActiveMembership } from "@/features/organizations/db/activeOrg";
 import { CacheTags } from "@/lib/cache/tags";
 import { prisma } from "@/core/db/prisma";
+import { MembershipRole } from "@/generated/prisma/client";
+import { parseMoney } from "@/lib/money";
+import { getOrgCodBalances } from "@/features/payments/db/payouts";
 
 export default async function DashboardLayout({
   children,
@@ -45,6 +48,16 @@ export default async function DashboardLayout({
     ? canManageOrgPayouts(activeMembership.role)
     : false;
 
+  const [orgSettings, codBalances] = currentOrgId
+    ? await Promise.all([
+        fetchOrgSettingsShape(currentOrgId),
+        // Uncached on purpose: balances move with webhooks and settlements,
+        // which carry no cache tag. A small indexed read, only for viewers
+        // who see payouts.
+        canManagePayouts ? getOrgCodBalances(currentOrgId) : [],
+      ])
+    : [null, []];
+
   return (
     <ActiveOrgProvider orgId={currentOrgId}>
       {/* What a route skeleton needs to draw the page this viewer will get -
@@ -56,6 +69,17 @@ export default async function DashboardLayout({
           name: user?.name ?? null,
           hasActiveOrg: Boolean(currentOrgId),
           canManagePayouts: canManagePayouts,
+          orgSettings:
+            orgSettings && activeMembership
+              ? {
+                  ...orgSettings,
+                  canEdit:
+                    activeMembership.role === MembershipRole.OWNER ||
+                    activeMembership.role === MembershipRole.ADMIN,
+                }
+              : null,
+          // The payouts page shows them only for a verified org.
+          codBalances: orgSettings?.verified ? codBalances : [],
         }}
       >
         {/* `overflow-clip`, not `overflow-hidden` - see admin/layout.tsx: the
@@ -83,6 +107,37 @@ export default async function DashboardLayout({
       </DashboardViewerProvider>
     </ActiveOrgProvider>
   );
+}
+
+/**
+ * The organization settings page's layout-deciding fields (see
+ * `OrgSettingsShape`), so its skeleton draws this org's rows - a seller with
+ * free delivery on used to watch the whole page drop by the threshold field
+ * when it loaded. Same tags as the page's own read, so a save refreshes both.
+ */
+async function fetchOrgSettingsShape(orgId: string) {
+  "use cache";
+  cacheTag(CacheTags.organizations.byId(orgId));
+  cacheTag(CacheTags.organizations.members(orgId));
+  const org = await prisma.organization.findUnique({
+    where: { id: orgId },
+    select: {
+      verified: true,
+      shippingFlatRateMoney: true,
+      shippingFreeThresholdMoney: true,
+      leadTimeMinDays: true,
+      leadTimeMaxDays: true,
+      _count: { select: { members: true } },
+    },
+  });
+  if (!org) return null;
+  return {
+    verified: org.verified,
+    flatRate: parseMoney(org.shippingFlatRateMoney),
+    freeThreshold: parseMoney(org.shippingFreeThresholdMoney),
+    leadTime: org.leadTimeMinDays != null || org.leadTimeMaxDays != null,
+    memberCount: org._count.members,
+  };
 }
 
 async function fetchLayoutUser(clerkUserId: string) {

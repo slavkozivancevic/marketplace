@@ -14,5 +14,6 @@ export function ProductEditFormLoading() {
   const params = useParams<{ id?: string }>();
   const hint = productDetailsHint(params?.id);
   const slugs = hint?.translations.filter((tr) => tr.locale !== DEFAULT_LOCALE && tr.slug).map((tr) => tr.locale);
-  return <SkeletonProductForm mode="edit" translationSlugs={slugs} />;
+  const descriptions = hint && Object.fromEntries(hint.translations.map((tr) => [tr.locale, tr.description]));
+  return <SkeletonProductForm mode="edit" translationSlugs={slugs} descriptions={descriptions} />;
 }

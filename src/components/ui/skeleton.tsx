@@ -16,7 +16,13 @@ import { Textarea } from "./textarea";
 import { buttonVariants } from "./button";
 
 /** What a known record's <Textarea> holds: its text, else the placeholder it shows. */
-export type SkeletonTextareaContent = { value: string; placeholder: string; rows: number };
+export type SkeletonTextareaContent = {
+  value: string;
+  placeholder: string;
+  rows: number;
+  /** The form's own classes on that <Textarea> (ProductForm's `min-h-30`). */
+  className?: string;
+};
 
 /**
  * The four locale sections' description textareas of a translatable form, in
@@ -716,6 +722,7 @@ export function SkeletonSearchToolbar({
   /** The sort label the page starts with; the sort placeholder then takes its exact width. */
   sortLabel?: string;
 } = {}) {
+  const defaultSortLabel = useDefaultCatalogSortLabel();
   if (variant === "list") {
     return (
       <div className="flex flex-wrap items-center gap-3">
@@ -745,16 +752,42 @@ export function SkeletonSearchToolbar({
   return (
     <div className="flex flex-wrap items-stretch gap-2">
       <Skeleton className="h-8 flex-1 min-w-40 max-w-lg rounded-lg" />
-      {/* <MobileFilterSheet>, `lg:hidden`: icon-only below sm, icon + label
-          from sm up (measured 78px at 768). */}
-      {withMobileFilter && <Skeleton className="lg:hidden h-8 w-9 rounded-lg sm:w-20" />}
-      {/* <SortSelect>'s trigger is `w-fit`, so its width follows the translated
-          label - the one measurement a server-rendered placeholder cannot
-          derive. Below sm the real control is capped at `max-w-28`, so that
-          half is exact; above it the label runs free (268px for the Serbian
-          "Datum dodavanja: Najnoviji prvo"), and `sm:w-64` is sized from that
-          rather than from the old `sm:w-44`, which was nearly 100px short. */}
-      <Skeleton className="h-8 w-28 rounded-lg sm:w-64" />
+      {withMobileFilter && <SkeletonFilterSheetButton />}
+      {/* <SortSelect>'s trigger is `w-fit`: its width IS the translated label,
+          so the placeholder holds the label the catalog opens on (newest
+          first). A guessed `sm:w-64` was 33px wider than the English label,
+          which shrank the search box beside it by as much from sm to lg. */}
+      <SkeletonSortTrigger label={defaultSortLabel}className="max-w-28 sm:max-w-none" />
+    </div>
+  );
+}
+
+/** <SortSelect>'s label for the catalog's default order: date added, newest first. */
+function useDefaultCatalogSortLabel() {
+  const tProducts = useTranslations("products");
+  const tSearch = useTranslations("search");
+  return `${tProducts("dateAdded")}: ${tSearch("newestFirst")}`;
+}
+
+/**
+ * <MobileFilterSheet>'s outline button (`lg:hidden`): a 14px filter icon, its
+ * "Filters" label from sm up - the real classes and copy, so its width is the
+ * real one in every locale.
+ */
+function SkeletonFilterSheetButton() {
+  const t = useTranslations("search");
+  return (
+    <div className="lg:hidden">
+      <div
+        aria-hidden
+        className={cn(
+          buttonVariants({ variant: "secondary" }),
+          "h-8 font-normal pointer-events-none animate-pulse bg-muted text-transparent",
+        )}
+      >
+        <svg className="size-3.5" />
+        <span className="hidden sm:inline">{t("filters")}</span>
+      </div>
     </div>
   );
 }
@@ -930,7 +963,10 @@ export function SkeletonFormRow({
           rows={textarea.rows}
           value={textarea.value}
           placeholder={textarea.placeholder}
-          className="pointer-events-none resize-none animate-pulse border-transparent bg-muted text-transparent placeholder:text-transparent dark:bg-muted"
+          className={cn(
+            textarea.className,
+            "pointer-events-none resize-none animate-pulse border-transparent bg-muted text-transparent placeholder:text-transparent dark:bg-muted",
+          )}
         />
       ) : (
         <Skeleton
@@ -1360,10 +1396,17 @@ export function RequiredFieldsNoteSkeleton({ className }: { className?: string }
 export function SkeletonProductForm({
   mode = "create",
   translationSlugs,
+  descriptions,
 }: {
   mode?: "create" | "edit";
   /** An edit's translations that have a slug (they show "Available"), when known. */
   translationSlugs?: string[];
+  /**
+   * An edit's descriptions by locale, when known. The description <Textarea>
+   * grows with its text (`field-sizing-content`), so a long one is taller than
+   * the empty `min-h-30` box, and everything below it moved when it loaded.
+   */
+  descriptions?: Readonly<Record<string, string | null | undefined>>;
 } = {}) {
   // Mirrors <ProductForm>'s Details tab in order: four translatable sections,
   // categories, tags, a separator, the specifications block (its own heading
@@ -1408,6 +1451,13 @@ export function SkeletonProductForm({
               description passes `min-h-30`, unlike the other forms. */}
           <SkeletonLocaleSections
             textareaHeight="h-30"
+            textareas={
+              descriptions &&
+              skeletonLocaleTextareas(descriptions, t("descPlaceholder"), 2).map((c) => ({
+                ...c,
+                className: "min-h-30",
+              }))
+            }
             labels={[t("titleField"), t("slug"), t("shortDesc"), t("description")]}
             required={[true, false, false, true]}
             descriptions={[undefined, t("slugDesc"), undefined, undefined]}

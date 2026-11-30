@@ -7,6 +7,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton, SkeletonCopy } from "@/components/ui/skeleton";
 import { FilterListPageSkeleton } from "@/components/search/FilterListPageSkeleton";
 import { OrgPayoutTableSkeleton } from "@/features/payments/components/OrgPayoutTableSkeleton";
+import { HandedCodBalanceAlert } from "@/features/payments/components/HandedCodBalanceAlert";
 
 /**
  * This is the slowest route in the dashboard: `syncConnectStatus()` is a live
@@ -64,6 +65,8 @@ export default async function OrgPayoutsLoading() {
             </CardHeader>
           </Card>
         </div>
+
+        <HandedCodBalanceAlert />
 
         <FilterListPageSkeleton
           groups={[3, 3]}
