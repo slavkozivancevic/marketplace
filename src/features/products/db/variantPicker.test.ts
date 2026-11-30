@@ -8,7 +8,7 @@ const size = { key: "size", order: 1, translations: label("Size") };
 const opt = (value: string, order: number) => ({ value, order, translations: label(value[0].toUpperCase() + value.slice(1)) });
 const usd = (cents: number): MoneySet => ({ primary: "usd", amounts: { usd: cents }, authored: ["usd"], rates: {} as MoneySet["rates"] });
 
-const PRODUCT = { effectiveRuleId: null, effectiveCompareAtPriceMoney: usd(30000), compareAtPriceMoney: usd(30000) };
+const PRODUCT = { effectiveRuleId: null, effectiveCompareAtPriceMoney: usd(30000) };
 
 let n = 0;
 const variant = (
@@ -26,6 +26,7 @@ const variant = (
   effectiveRuleId: null,
   effectiveRuleLabel: null,
   effectiveUntil: null,
+  effectiveSince: null,
   attributeValues: axes.map(([attributeId, attribute, option]) => ({ id: `av-${++n}`, attributeId, attribute, option })),
 });
 
@@ -64,36 +65,22 @@ describe("buildVariantPicker", () => {
     expect(picker?.activeStock).toBe(3);
   });
 
-  it("selects nothing and draws no stock line or variant price when every variant is sold out", () => {
+  it("selects nothing and draws no stock line when every variant is sold out", () => {
     const picker = buildVariantPicker([variant(0, [["c", color, opt("black", 0)]])], PRODUCT);
     expect(picker?.selected).toEqual({});
+    expect(picker?.activeId).toBeNull();
     expect(picker?.activeStock).toBeNull();
-    expect(picker?.active).toBeNull();
   });
 
-  it("prices the opening variant, with the product's was-price when it has none of its own", () => {
-    const own = buildVariantPicker([variant(2, [["c", color, opt("black", 0)]], { price: 22411, compareAt: 30150 })], PRODUCT);
-    expect(own?.active).toEqual({ priceMoney: usd(22411), compareAtPriceMoney: usd(30150) });
-    const inherited = buildVariantPicker([variant(2, [["c", color, opt("black", 0)]], { price: 22411 })], PRODUCT);
-    expect(inherited?.active?.priceMoney).toEqual(usd(22411));
-    expect(inherited?.active?.compareAtPriceMoney).toEqual(usd(30000));
-  });
-
-  it("gives the price range only when the variants' prices differ", () => {
-    const same = buildVariantPicker(
-      [variant(1, [["c", color, opt("black", 0)]]), variant(1, [["c", color, opt("white", 1)]])],
-      PRODUCT,
-    );
-    expect(same?.priceRange).toBeNull();
-    const ranged = buildVariantPicker(
-      [
-        variant(1, [["c", color, opt("black", 0)]], { price: 22411 }),
-        variant(1, [["c", color, opt("white", 1)]], { price: 21406 }),
-        variant(1, [["c", color, opt("blue", 2)]], { price: 25000 }),
-      ],
-      PRODUCT,
-    );
-    expect(ranged?.priceRange).toEqual({ min: usd(21406), max: usd(25000) });
+  it("names the opening variant and carries every variant's neutral price, as the page's payload does", () => {
+    const black = variant(2, [["c", color, opt("black", 0)]], { price: 22411, compareAt: 30150 });
+    const white = variant(0, [["c", color, opt("white", 1)]], { price: 21406 });
+    const picker = buildVariantPicker([white, black], PRODUCT);
+    expect(picker?.activeId).toBe(black.id);
+    expect(picker?.prices).toEqual([
+      { id: white.id, price: 21406, priceMoney: usd(21406), compareAtPrice: null, compareAtPriceMoney: null, schedule: { ruleId: null, since: null } },
+      { id: black.id, price: 22411, priceMoney: usd(22411), compareAtPrice: 30150, compareAtPriceMoney: usd(30150), schedule: { ruleId: null, since: null } },
+    ]);
   });
 
   it("labels axis-less variants as AddToCart does and selects none of them", () => {

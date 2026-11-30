@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { MoneySet } from "@/lib/money";
 import type { MarketRule, MarketViewer } from "@/features/pricing/engine/market";
 import type { SerializedProductListItem, SerializedPublicProduct } from "@/types/types";
-import { listItemForViewer, productForViewer } from "./viewerPrices";
+import { listItemForViewer, productForViewer, variantPricesForViewer } from "./viewerPrices";
 
 const set = (eur: number): MoneySet => ({
   primary: "eur",
@@ -134,5 +134,23 @@ describe("productForViewer", () => {
   it("keeps a variant without any compare-at plain", () => {
     const p = product({ marketRules: settled([rule()]), variants: [variant("v1", set(1000), null)] as never });
     expect(productForViewer(p, france).variants[0].compareAtPriceMoney).toBeNull();
+  });
+});
+
+describe("variantPricesForViewer", () => {
+  // The product page skeleton prices the opening variant from the card's
+  // variant prices; it must come out exactly as the page's own product does.
+  it("prices every variant as productForViewer does, with and without a rule", () => {
+    const variants = [variant("v1", set(1000), null), variant("v2", set(1200), set(1500))];
+    const rules = settled([rule(), rule({ id: "r2", variantId: "v2", percentBps: 2000 })]);
+    for (const marketRules of [{ rules: [], clocks: {} }, rules]) {
+      const page = productForViewer(product({ marketRules, compareAtPriceMoney: set(1400), variants } as never), france);
+      const card = variantPricesForViewer(item({ marketRules, compareAtPriceMoney: set(1400) } as never), variants, france);
+      for (const [i, v] of card.entries()) {
+        expect(v.priceMoney).toEqual(page.variants[i].priceMoney);
+        expect(v.compareAtPriceMoney).toEqual(page.variants[i].compareAtPriceMoney);
+        expect(v.marketRule).toEqual(page.variants[i].marketRule);
+      }
+    }
   });
 });

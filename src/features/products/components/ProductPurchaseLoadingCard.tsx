@@ -176,6 +176,15 @@ function PurchaseCard({ hint, hinted }: { hint: ProductPurchaseHint; hinted: boo
           ) : (
             priceRow
           )}
+          {/* <MarketPriceNote className="-mt-2">: the 12px pin and "Price for {country}". */}
+          {hint.marketNote && (
+            <p className="-mt-2 flex items-center gap-1 text-xs">
+              <Skeleton className="size-3 shrink-0 rounded-sm" />
+              <span className="truncate">
+                <SkeletonCopy>{hint.marketNote}</SkeletonCopy>
+              </span>
+            </p>
+          )}
           {/* "Variants from X to Y", when the variants' prices differ. */}
           {hint.variants?.priceRange && (
             <p className="text-sm">

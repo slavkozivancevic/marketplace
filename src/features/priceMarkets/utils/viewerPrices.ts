@@ -65,6 +65,38 @@ export function listItemForViewer<T extends SerializedProductListItem>(
   return priceFor(item, null, item.marketRules, viewer);
 }
 
+type VariantPrice = Priced & { id: string };
+
+/**
+ * A card's variant prices (`variantPicker.prices`) as the product page will
+ * show them to this viewer - the same per-variant step as `productForViewer`,
+ * so the page's skeleton prices the opening variant, says "price for
+ * {country}" and spans the range exactly as the loaded page does. `item` is
+ * the viewer-neutral card row, whose compare-at a variant inherits.
+ */
+export function variantPricesForViewer<V extends VariantPrice>(
+  item: SerializedProductListItem,
+  variants: readonly V[],
+  viewer: MarketViewer,
+): (V & { marketRule: AppliedMarketRule })[] {
+  const rules = item.marketRules;
+  if (hasNoMarketHistory(rules)) return variants.map((v) => ({ ...v, marketRule: null }));
+  return variants.map((v) => priceVariant(v, item.compareAtPriceMoney, rules, viewer));
+}
+
+/** One variant through its own market rule, with its compare-at made explicit - see `productForViewer`. */
+function priceVariant<V extends VariantPrice>(
+  v: V,
+  productCompareAt: MoneySet | null,
+  rules: MarketRules,
+  viewer: MarketViewer,
+): V & { marketRule: AppliedMarketRule } {
+  const inherited = v.compareAtPriceMoney ?? productCompareAt;
+  const priced = priceFor(v, v.id, rules, viewer, inherited);
+  if (priced.compareAtPriceMoney !== null || inherited === null) return priced;
+  return { ...priced, compareAtPrice: priced.price, compareAtPriceMoney: priced.priceMoney };
+}
+
 /**
  * A product page's product, priced for the viewer: the product row and every
  * variant, each through its own rules.
@@ -96,11 +128,6 @@ export function productForViewer<P extends SerializedPublicProduct>(
   }
   return {
     ...priceFor(product, null, rules, viewer),
-    variants: product.variants.map((v) => {
-      const inherited = v.compareAtPriceMoney ?? product.compareAtPriceMoney;
-      const priced = priceFor(v, v.id, rules, viewer, inherited);
-      if (priced.compareAtPriceMoney !== null || inherited === null) return priced;
-      return { ...priced, compareAtPrice: priced.price, compareAtPriceMoney: priced.priceMoney };
-    }),
+    variants: product.variants.map((v) => priceVariant(v, product.compareAtPriceMoney, rules, viewer)),
   };
 }

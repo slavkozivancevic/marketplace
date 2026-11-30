@@ -254,6 +254,7 @@ export type ProductListItem = Prisma.ProductGetPayload<{
         effectiveRuleId: true;
         effectiveRuleLabel: true;
         effectiveUntil: true;
+        effectiveSince: true;
         attributeValues: {
           select: {
             id: true;
@@ -430,10 +431,21 @@ export type VariantPicker = {
   selected: Record<string, string>;
   /** The opening variant's stock, or null when none is in stock (no stock line). */
   activeStock: number | null;
-  /** The opening variant's price and "was" price (the product's when it has none), as the price row shows them. */
-  active: { priceMoney: MoneySet; compareAtPriceMoney: MoneySet | null } | null;
-  /** "Variants from {min} to {max}" when the variants' prices differ. */
-  priceRange: { min: MoneySet; max: MoneySet } | null;
+  /** The variant the page opens on, or null when none is in stock. */
+  activeId: string | null;
+  /**
+   * Every variant's viewer-neutral price, as the page's payload carries it -
+   * the card applies the viewer's market (`variantPricesForViewer`) for the
+   * price row, the market note and the price range.
+   */
+  prices: {
+    id: string;
+    price: number;
+    priceMoney: MoneySet;
+    compareAtPrice: number | null;
+    compareAtPriceMoney: MoneySet | null;
+    schedule: SchedulePricing;
+  }[];
   /** Variants with no axis value, labelled as `AddToCart` labels them. */
   manualLabels: string[];
 };

@@ -80,6 +80,7 @@ export const listItemInclude = {
       effectiveRuleId: true,
       effectiveRuleLabel: true,
       effectiveUntil: true,
+      effectiveSince: true,
       attributeValues: {
         select: {
           id: true,
@@ -149,7 +150,6 @@ export function serializeListItem(p: ListItemRow): SerializedProductListItem {
     variantPicker: buildVariantPicker(variants, {
       effectiveRuleId: p.effectiveRuleId,
       effectiveCompareAtPriceMoney: p.effectiveCompareAtPriceMoney,
-      compareAtPriceMoney: publicMoneyFields(p).compareAtPriceMoney,
     }),
     sellerShipping: {
       // Free for everyone, with no minimum to reach - the only claim a card can
