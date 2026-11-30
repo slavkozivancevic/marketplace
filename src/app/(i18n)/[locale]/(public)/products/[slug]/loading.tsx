@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { ProductPageLoadingHeader } from "@/features/products/components/ProductPageLoadingHeader";
 import { Footer } from "@/components/layout/footer";
 import { ProductGallerySkeleton } from "@/features/products/components/ProductGallerySkeleton";
+import { ProductDescriptionLoading } from "@/features/products/components/ProductDescriptionLoading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProductPurchaseLoadingCard } from "@/features/products/components/ProductPurchaseLoadingCard";
 
@@ -57,16 +58,9 @@ export default async function ProductDetailLoading() {
                   </div>
                 ))}
               </div>
-              {/* The description paragraph: three lines on a desktop, six on a
-                  phone; each row is one line box of the same type (h-lh). */}
-              <div className="pt-4 text-sm max-w-3xl">
-                <div className="flex h-lh items-center"><Skeleton className="h-3 w-full" /></div>
-                <div className="flex h-lh items-center"><Skeleton className="h-3 w-full" /></div>
-                <div className="flex h-lh items-center sm:hidden"><Skeleton className="h-3 w-full" /></div>
-                <div className="flex h-lh items-center sm:hidden"><Skeleton className="h-3 w-full" /></div>
-                <div className="flex h-lh items-center sm:hidden"><Skeleton className="h-3 w-full" /></div>
-                <div className="flex h-lh items-center"><Skeleton className="h-3 w-2/3" /></div>
-              </div>
+              {/* The description paragraph: the real text when the card handed
+                  it over, else a typical length. */}
+              <ProductDescriptionLoading />
             </div>
           </div>
 

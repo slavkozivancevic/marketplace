@@ -43,4 +43,28 @@ describe("productPageHint", () => {
     expect(productPurchaseHint("never-seen")).toBeUndefined();
     expect(productPurchaseHint(undefined)).toBeUndefined();
   });
+
+  it("keeps a variant product's picker with the purchase facts", () => {
+    const hint: ProductPurchaseHint = {
+      brandName: "Nokia",
+      isBestseller: false,
+      price: "$899.00",
+      compareAt: "$999.00",
+      discountPct: 10,
+      warrantyMonths: 24,
+      freeDelivery: null,
+      leadTime: { min: 2, max: 5 },
+      hasVariants: true,
+      stock: null,
+      tags: ["new", "staff-pick"],
+      variants: {
+        priceRange: { min: "$214.06", max: "$250.00" },
+        options: [{ name: "Color", selected: "Black", values: ["Black", "White", "Blue"] }],
+        manualLabels: [],
+        activeStock: 34,
+      },
+    };
+    rememberProductPurchase("aurora-x1", hint);
+    expect(productPurchaseHint("aurora-x1")).toEqual(hint);
+  });
 });
