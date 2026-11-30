@@ -241,7 +241,29 @@ export type ProductListItem = Prisma.ProductGetPayload<{
     // Availability probes - kept in step with `listItemInclude` in
     // features/products/db/publicProducts.ts, which this type mirrors by hand.
     _count: { select: { variants: true } };
-    variants: { select: { id: true } };
+    tags: { select: { tag: { select: { id: true; translations: true } } } };
+    variants: {
+      select: {
+        id: true;
+        sku: true;
+        stock: true;
+        effectivePrice: true;
+        effectivePriceMoney: true;
+        effectiveCompareAtPrice: true;
+        effectiveCompareAtPriceMoney: true;
+        effectiveRuleId: true;
+        effectiveRuleLabel: true;
+        effectiveUntil: true;
+        attributeValues: {
+          select: {
+            id: true;
+            attributeId: true;
+            attribute: { select: { key: true; order: true; translations: true } };
+            option: { select: { value: true; order: true; translations: true } };
+          };
+        };
+      };
+    };
     brand: {
       select: {
         id: true;
@@ -392,6 +414,28 @@ export type SerializedProductListItem = Omit<
   mediaCount: number;
   /** How many variants the product has - 0 for one sold without them. */
   variantCount: number;
+  /** What the product page's variant picker opens on, for its skeleton; null without variants. */
+  variantPicker: VariantPicker | null;
+};
+
+/**
+ * The product page's variant picker (`AddToCart`) as it first renders, built
+ * on the server from the same `buildCompatOptions` / `firstInStockVariant` the
+ * page uses: its axes with every locale's labels, the values it opens on, that
+ * variant's stock, and the labels of variants that sit on no axis.
+ */
+export type VariantPicker = {
+  options: CompatProductOption[];
+  /** optionId -> value of the first in-stock variant; empty when none is in stock. */
+  selected: Record<string, string>;
+  /** The opening variant's stock, or null when none is in stock (no stock line). */
+  activeStock: number | null;
+  /** The opening variant's price and "was" price (the product's when it has none), as the price row shows them. */
+  active: { priceMoney: MoneySet; compareAtPriceMoney: MoneySet | null } | null;
+  /** "Variants from {min} to {max}" when the variants' prices differ. */
+  priceRange: { min: MoneySet; max: MoneySet } | null;
+  /** Variants with no axis value, labelled as `AddToCart` labels them. */
+  manualLabels: string[];
 };
 
 export type SerializedAdminProductListItem = WithMoney<AdminProductListItem>;

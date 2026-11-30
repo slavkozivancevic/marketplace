@@ -34,7 +34,13 @@ export function productMediaCountHint(slug: string | undefined): number | undefi
   return mediaCountBySlug.get(normalize(slug));
 }
 
-const headerBySlug = new Map<string, { title: string; shortDescription: string | null }>();
+/**
+ * The page's own texts: the header's title and short description, and the
+ * description tab's full text (its paragraph is as tall as the text).
+ */
+export type ProductHeaderHint = { title: string; shortDescription: string | null; description?: string };
+
+const headerBySlug = new Map<string, ProductHeaderHint>();
 
 /**
  * The product page's header - its title (also the last crumb) and the short
@@ -42,12 +48,12 @@ const headerBySlug = new Map<string, { title: string; shortDescription: string |
  * skeleton draws the loaded header: the title and description wrap where the
  * page's will, at every width.
  */
-export function rememberProductHeader(slug: string, header: { title: string; shortDescription: string | null }): void {
+export function rememberProductHeader(slug: string, header: ProductHeaderHint): void {
   if (slug && header.title) headerBySlug.set(normalize(slug), header);
 }
 
 /** The recorded header for this slug, or `undefined`. */
-export function productHeaderHint(slug: string | undefined): { title: string; shortDescription: string | null } | undefined {
+export function productHeaderHint(slug: string | undefined): ProductHeaderHint | undefined {
   return slug ? headerBySlug.get(normalize(slug)) : undefined;
 }
 
@@ -75,6 +81,24 @@ export type ProductPurchaseHint = {
   hasVariants: boolean;
   /** `Product.stock` of a variant-less product: a stock line when not null. */
   stock: number | null;
+  /**
+   * The variant picker as the page first renders it, in the card's locale:
+   * each option's name, its selected value and every value (the pills), the
+   * axis-less variants' labels and the opening variant's stock. Absent from a
+   * card whose payload predates it; `hasVariants` then draws the generic row.
+   */
+  variants?: PurchaseVariantsHint | null;
+  /** The product's tag names in the page locale: the card's "Tags" row. Absent from an older payload. */
+  tags?: string[];
+};
+
+export type PurchaseVariantsHint = {
+  /** "Variants from {min} to {max}", formatted, when the variants' prices differ. */
+  priceRange: { min: string; max: string } | null;
+  options: { name: string; selected: string | null; values: string[] }[];
+  manualLabels: string[];
+  /** The opening variant's stock: a stock line when not null. */
+  activeStock: number | null;
 };
 
 const purchaseBySlug = new Map<string, ProductPurchaseHint>();

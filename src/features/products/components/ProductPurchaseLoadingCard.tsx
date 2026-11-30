@@ -8,7 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton, SkeletonCopy } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { productPurchaseHint, type ProductPurchaseHint } from "@/features/products/productPageHint";
+import {
+  productPurchaseHint,
+  type ProductPurchaseHint,
+  type PurchaseVariantsHint,
+} from "@/features/products/productPageHint";
 
 /**
  * <ProductPurchaseSection>'s card while the product page loads: the same
@@ -18,8 +22,10 @@ import { productPurchaseHint, type ProductPurchaseHint } from "@/features/produc
  * brand, warranty, free delivery and lead time exist for some products only -
  * with their real copy transparent, so every line wraps where the loaded one
  * does. Opened any other way it draws a typical product: brand, warranty, the
- * seller's delivery lines, one option row. Tags and the option labels are not
- * on a card, so a hinted product draws no tags row and its variant default.
+ * seller's delivery lines, one option row. A hinted variant product draws its
+ * picker as the page opens it - option names, every pill, the selected values
+ * and the stock line (`variantPicker` on the card). Tags are not on a card, so
+ * a hinted product draws no tags row.
  */
 export function ProductPurchaseLoadingCard() {
   const params = useParams<{ slug?: string }>();
@@ -40,14 +46,82 @@ const DEFAULT_HINT: ProductPurchaseHint = {
   stock: null,
 };
 
-function Line({ children }: { children: ReactNode }) {
+/** A trust line: the 16px icon and its text (`font-medium` for the warranty, as the page sets it). */
+function Line({ children, medium = false }: { children: ReactNode; medium?: boolean }) {
   return (
     <p className="flex items-center gap-1.5 text-sm">
       <Skeleton className="size-4 shrink-0 rounded-sm" />
-      <span>
+      <span className={cn(medium && "font-medium")}>
         <SkeletonCopy>{children}</SkeletonCopy>
       </span>
     </p>
+  );
+}
+
+/**
+ * <AddToCart>'s pill mode as the page opens it: per option its name (with
+ * "- {selected}" when a variant is in stock) over a wrapping row of pills, the
+ * axis-less variants' pills, then the opening variant's stock line. Real
+ * labels, transparent, so every pill is as wide as the loaded one and the row
+ * wraps where it does.
+ */
+function VariantPills({ variants }: { variants: PurchaseVariantsHint }) {
+  const tCart = useTranslations("cart");
+  const stock = variants.activeStock;
+  return (
+    <>
+      {variants.options.map((option, i) => (
+        <div key={i}>
+          <p className="text-sm font-medium mb-2.5">
+            <SkeletonCopy>{option.name}</SkeletonCopy>
+            {option.selected && (
+              <span className="font-normal ml-1.5">
+                <SkeletonCopy>- {option.selected}</SkeletonCopy>
+              </span>
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {option.values.map((value, j) => (
+              <Pill key={j}>{value}</Pill>
+            ))}
+          </div>
+        </div>
+      ))}
+      {variants.manualLabels.length > 0 && (
+        <div>
+          {variants.options.length > 0 && (
+            <p className="text-sm font-medium mb-2.5">
+              <SkeletonCopy>{tCart("otherVariants")}</SkeletonCopy>
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {variants.manualLabels.map((label, j) => (
+              <Pill key={j}>{label}</Pill>
+            ))}
+          </div>
+        </div>
+      )}
+      {stock !== null && (
+        <p className="text-sm">
+          <SkeletonCopy>
+            {stock > 5
+              ? tCart("inStock", { count: stock })
+              : stock > 0
+                ? tCart("onlyLeft", { count: stock })
+                : tCart("outOfStock")}
+          </SkeletonCopy>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** One option pill: <AddToCart>'s button box, its label transparent. */
+function Pill({ children }: { children: ReactNode }) {
+  return (
+    <span className="relative animate-pulse rounded-md border border-transparent bg-muted px-3 py-1.5 text-sm text-transparent select-none">
+      {children}
+    </span>
   );
 }
 
@@ -102,6 +176,12 @@ function PurchaseCard({ hint, hinted }: { hint: ProductPurchaseHint; hinted: boo
           ) : (
             priceRow
           )}
+          {/* "Variants from X to Y", when the variants' prices differ. */}
+          {hint.variants?.priceRange && (
+            <p className="text-sm">
+              <SkeletonCopy>{t("variantPriceRange", hint.variants.priceRange)}</SkeletonCopy>
+            </p>
+          )}
           {showBrand && (
             <div className="flex items-center gap-2 text-sm">
               <span className="font-medium">
@@ -117,9 +197,22 @@ function PurchaseCard({ hint, hinted }: { hint: ProductPurchaseHint; hinted: boo
               )}
             </div>
           )}
+          {/* The "Tags" row: a label and one secondary <Badge> per tag. */}
+          {hint.tags && hint.tags.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap text-sm">
+              <span className="font-medium">
+                <SkeletonCopy>{t("tagsLabel")}</SkeletonCopy>
+              </span>
+              {hint.tags.map((tag, i) => (
+                <Badge key={i} variant="secondary" className="animate-pulse bg-muted text-transparent">
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          )}
           <div className="space-y-1.5">
             {hint.warrantyMonths != null && hint.warrantyMonths > 0 && (
-              <Line>{t("warrantyValue", { count: hint.warrantyMonths })}</Line>
+              <Line medium>{t("warrantyValue", { count: hint.warrantyMonths })}</Line>
             )}
             <div className="space-y-1.5">
               {hint.freeDelivery && <Line>{hint.freeDelivery}</Line>}
@@ -136,7 +229,9 @@ function PurchaseCard({ hint, hinted }: { hint: ProductPurchaseHint; hinted: boo
           {/* AddToCart: option pills for a variant product, the stock line for
               a tracked variant-less one, then quantity + the add button. */}
           <div className="space-y-4">
-            {hint.hasVariants && (
+            {hint.variants ? (
+              <VariantPills variants={hint.variants} />
+            ) : hint.hasVariants && (
               <div>
                 <div className="mb-2.5 flex h-5 items-center">
                   <Skeleton className="h-3.5 w-24" />
@@ -158,7 +253,11 @@ function PurchaseCard({ hint, hinted }: { hint: ProductPurchaseHint; hinted: boo
               </p>
             )}
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              {(hint.stock === null || hint.stock > 0) && (
+              {/* The stepper shows once a variant is picked and in stock - so
+                  for a variant product, only when one is in stock. */}
+              {(hint.variants
+                ? (hint.variants.activeStock ?? 0) > 0
+                : hint.stock === null || hint.stock > 0) && (
                 <Skeleton className="h-9 w-28 rounded-md self-start sm:self-auto" />
               )}
               <Skeleton className="h-9 w-full sm:flex-1 rounded-lg" />

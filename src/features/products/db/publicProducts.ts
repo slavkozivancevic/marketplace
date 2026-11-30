@@ -13,6 +13,7 @@ import { prisma } from "@/core/db/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { SerializedProductListItem } from "@/types/types";
 import { cardAvailability } from "../utils/availability";
+import { buildVariantPicker } from "./variantPicker";
 import type { AttributeFilter } from "@/lib/query/attrs";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 
@@ -61,7 +62,37 @@ export const listItemInclude = {
   // `media` counts every gallery item, whatever `take` a caller sets on
   // `media` - see `mediaCount` below.
   _count: { select: { variants: true, media: true } },
-  variants: { where: { stock: { gt: 0 } }, take: 1, select: { id: true } },
+  // Every variant, slim: its stock (any in stock = available) and its axis
+  // labels, from which `buildVariantPicker` derives what the product page's
+  // picker opens on - option pills, the selected values, the stock line - so
+  // the page's skeleton draws them instead of a guessed bar. Prices and media
+  // stay out; the card does not need them.
+  variants: {
+    orderBy: { order: "asc" },
+    select: {
+      id: true,
+      sku: true,
+      stock: true,
+      effectivePrice: true,
+      effectivePriceMoney: true,
+      effectiveCompareAtPrice: true,
+      effectiveCompareAtPriceMoney: true,
+      effectiveRuleId: true,
+      effectiveRuleLabel: true,
+      effectiveUntil: true,
+      attributeValues: {
+        select: {
+          id: true,
+          attributeId: true,
+          attribute: { select: { key: true, order: true, translations: true } },
+          option: { select: { value: true, order: true, translations: true } },
+        },
+      },
+    },
+  },
+  // The tag names only: the product page's purchase card has a "Tags" row for
+  // a product that carries any, so its skeleton draws it from the clicked card.
+  tags: { select: { tag: { select: { id: true, translations: true } } } },
   // Market rules ride along viewer-neutral; the card applies the viewer's market.
   ...marketRulesInclude,
 } satisfies Prisma.ProductInclude;
@@ -113,7 +144,12 @@ export function serializeListItem(p: ListItemRow): SerializedProductListItem {
     availability: cardAvailability({
       stock: p.stock,
       variantCount: _count.variants,
-      hasVariantInStock: variants.length > 0,
+      hasVariantInStock: variants.some((v) => v.stock > 0),
+    }),
+    variantPicker: buildVariantPicker(variants, {
+      effectiveRuleId: p.effectiveRuleId,
+      effectiveCompareAtPriceMoney: p.effectiveCompareAtPriceMoney,
+      compareAtPriceMoney: publicMoneyFields(p).compareAtPriceMoney,
     }),
     sellerShipping: {
       // Free for everyone, with no minimum to reach - the only claim a card can

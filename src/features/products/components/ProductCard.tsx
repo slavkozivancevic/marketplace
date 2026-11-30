@@ -30,6 +30,8 @@ import {
   getProductShortDescription,
 } from "@/features/products/utils/translations";
 import { getBrandName } from "@/features/brands/utils/translations";
+import { getOptionName, getOptionValue } from "@/features/products/utils/optionTranslations";
+import { getTagName } from "@/features/tags/utils/translations";
 import { StarRating } from "@/features/reviews/components/StarRating";
 import { WishlistButton } from "@/features/wishlist/components/WishlistButton";
 import { useMoney } from "@/lib/useMoney";
@@ -214,16 +216,30 @@ export function ProductCard({
         className="block h-full"
         onClick={() => {
           rememberProductMediaCount(productSlug, product.mediaCount);
-          rememberProductHeader(productSlug, { title: localTitle, shortDescription: localShortDescription ?? null });
-          const was = moneyAmount(product.compareAtPriceMoney);
-          const now = moneyAmount(product.priceMoney);
+          rememberProductHeader(productSlug, {
+            title: localTitle,
+            shortDescription: localShortDescription ?? null,
+            description: localDescription,
+          });
+          // A variant product's page prices the variant it opens on (with the
+          // product's "was" price when that variant has none), not the card's.
+          const picker = product.variantPicker;
+          const shownMoney = picker?.active?.priceMoney ?? product.priceMoney;
+          const wasMoney = picker?.active
+            ? picker.active.compareAtPriceMoney
+            : isOnSale
+              ? product.compareAtPriceMoney
+              : null;
+          const now = moneyAmount(shownMoney);
+          const was = wasMoney ? moneyAmount(wasMoney) : 0;
+          const onSale = wasMoney != null && was > now;
           const shipping = product.sellerShipping;
           rememberProductPurchase(productSlug, {
             brandName: product.brand ? localBrandName : null,
             isBestseller: product.isBestseller,
-            price: format(product.priceMoney),
-            compareAt: isOnSale ? format(product.compareAtPriceMoney) : null,
-            discountPct: isOnSale && was > 0 ? Math.round(((was - now) / was) * 100) : null,
+            price: format(shownMoney),
+            compareAt: onSale && wasMoney ? format(wasMoney) : null,
+            discountPct: onSale && was > 0 ? Math.round(((was - now) / was) * 100) : null,
             warrantyMonths: product.warrantyMonths,
             freeDelivery: shipping.freeAlways
               ? tProducts("freeDelivery")
@@ -241,6 +257,22 @@ export function ProductCard({
                 ? product.variantCount > 0
                 : product.stock === null && product.availability !== "untracked",
             stock: product.stock,
+            tags: product.tags?.map((pt) => getTagName(pt.tag, locale)),
+            variants: picker && {
+              priceRange: picker.priceRange
+                ? { min: format(picker.priceRange.min), max: format(picker.priceRange.max) }
+                : null,
+              options: picker.options.map((option) => {
+                const selected = picker.selected[option.id];
+                return {
+                  name: getOptionName(option, locale),
+                  selected: selected ? getOptionValue(option, selected, locale) : null,
+                  values: option.values.map((v) => getOptionValue(option, v.value, locale)),
+                };
+              }),
+              manualLabels: picker.manualLabels,
+              activeStock: picker.activeStock,
+            },
           });
         }}
       >
