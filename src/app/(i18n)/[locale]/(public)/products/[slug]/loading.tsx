@@ -3,8 +3,8 @@ import { ProductPageLoadingHeader } from "@/features/products/components/Product
 import { Footer } from "@/components/layout/footer";
 import { ProductGallerySkeleton } from "@/features/products/components/ProductGallerySkeleton";
 import { ProductDescriptionLoading } from "@/features/products/components/ProductDescriptionLoading";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ProductPurchaseLoadingCard } from "@/features/products/components/ProductPurchaseLoadingCard";
+import { ProductReviewsLoading } from "@/features/reviews/components/ProductReviewsLoading";
 
 /**
  * Mirrors the real product detail page box for box, measured against a
@@ -64,13 +64,11 @@ export default async function ProductDetailLoading() {
             </div>
           </div>
 
-          {/* Reviews section (always present under the grid): its title and
-              the one-line empty state most products show. */}
-          <div className="mt-12 space-y-6">
-            <Skeleton className="h-7 w-44" />
-            <div className="flex h-5 items-center">
-              <Skeleton className="h-4 w-48" />
-            </div>
+          {/* Reviews section (always present under the grid): its heading,
+              the product's rating and review cards when the card handed them
+              over, else the "No reviews yet." line. */}
+          <div className="mt-12">
+            <ProductReviewsLoading />
           </div>
         </div>
         <Footer />

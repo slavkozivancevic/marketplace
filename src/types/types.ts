@@ -413,6 +413,8 @@ export type SerializedProductListItem = Omit<
    *  window. Tells the product page skeleton whether to draw the thumbnail
    *  strip (see `productPageHint`). */
   mediaCount: number;
+  /** Approved reviews - the product page lists each as a card (see `ProductReviewsLoading`). */
+  reviewCount: number;
   /** How many variants the product has - 0 for one sold without them. */
   variantCount: number;
   /** What the product page's variant picker opens on, for its skeleton; null without variants. */
