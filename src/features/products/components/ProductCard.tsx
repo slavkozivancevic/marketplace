@@ -224,6 +224,8 @@ export function ProductCard({
             title: localTitle,
             shortDescription: localShortDescription ?? null,
             description: localDescription,
+            // A payload cached before `reviewCount` existed lacks it: no cards then.
+            rating: { avg: product.avgRating, count: product.ratingCount, cards: product.reviewCount ?? 0 },
           });
           // What the purchase card's price row will show, as the page decides
           // it (ProductPurchaseSection): the variant it opens on, priced for

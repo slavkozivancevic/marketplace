@@ -38,7 +38,16 @@ export function productMediaCountHint(slug: string | undefined): number | undefi
  * The page's own texts: the header's title and short description, and the
  * description tab's full text (its paragraph is as tall as the text).
  */
-export type ProductHeaderHint = { title: string; shortDescription: string | null; description?: string };
+export type ProductHeaderHint = {
+  title: string;
+  shortDescription: string | null;
+  description?: string;
+  /**
+   * The reviews section: the rating summary beside its heading (`avg`,
+   * `count`) and how many review cards it lists (`cards`, the approved reviews).
+   */
+  rating?: { avg: number; count: number; cards: number };
+};
 
 const headerBySlug = new Map<string, ProductHeaderHint>();
 

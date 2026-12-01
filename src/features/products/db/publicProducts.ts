@@ -61,7 +61,8 @@ export const listItemInclude = {
   // could not tell "nobody tracks this" from "every variant is sold out".
   // `media` counts every gallery item, whatever `take` a caller sets on
   // `media` - see `mediaCount` below.
-  _count: { select: { variants: true, media: true } },
+  // Approved reviews: the product page lists every one of them as a card.
+  _count: { select: { variants: true, media: true, reviews: { where: { status: "APPROVED" } } } },
   // Every variant, slim: its stock (any in stock = available) and its axis
   // labels, from which `buildVariantPicker` derives what the product page's
   // picker opens on - option pills, the selected values, the stock line - so
@@ -136,6 +137,7 @@ export function serializeListItem(p: ListItemRow): SerializedProductListItem {
     marketRules: marketRulesOf({ priceRules, marketRuleClocks }),
     schedule: schedulePricing(p),
     mediaCount: _count.media,
+    reviewCount: _count.reviews,
     // Whether the product sells through variants - the product page skeleton
     // draws option pills for one and the "no variants" notice for the other.
     variantCount: _count.variants,
