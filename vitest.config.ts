@@ -28,7 +28,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // scripts/: unit tests for the pure logic of deploy scripts, kept next to them.
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
     exclude: [
       "**/node_modules/**",
       "**/*.integration.test.*",

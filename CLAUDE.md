@@ -184,6 +184,53 @@ feature, show it locked with an explanation, or show a read-only banner.
 because the instance is waking, not because the query is slow. See
 `src/lib/observability/idleGap.ts` - never conflate the two in metrics.
 
+**Migrations run against a live site.** Three rules, because a migration that
+looks harmless can freeze every customer query:
+- *Lock timeout is automatic.* `migrate deploy` through
+  `scripts/migrate-stage.mjs` (buildspec, previews, `npm run db:migrate:stage`)
+  runs with `lock_timeout=3s` on the migration engine's URL
+  (`scripts/lib/migrationLockTimeout.mjs`), so a migration stuck behind a long
+  query fails in seconds (Postgres `55P03`) instead of queueing every request
+  behind it. Never add it to the app's URL. Prisma records such a migration as
+  failed, which would stop every later deploy with `P3009`; the script marks it
+  rolled back and retries (10s, then 20s, within a 120s budget), and if it still
+  cannot get the lock it marks it rolled back once more and fails, so re-running
+  the deploy later is enough. A migration left failed by a run that did not
+  finish (`P3009`, a killed step) is marked rolled back and run again, once;
+  if the server had in fact committed it before the cut, the rerun fails with
+  "already exists" and the log says to record it with `migrate resolve --applied`.
+  Both only for a file that fails atomically - nothing of it was applied, which
+  makes `--rolled-back` correct there and only there; anything else is for a
+  person. A `55P03` before any migration ran (Prisma's own advisory lock, held
+  by an overlapping run) is retried as is. The step's `timeout` in
+  `buildspec.yml` must stay above that budget.
+- *Every migration file is one transaction.* Prisma sends a file as one
+  multi-statement query: with no `BEGIN`/`COMMIT` it is one implicit
+  transaction, and one `BEGIN ... COMMIT` block that ends the file (Prisma's
+  AlterEnum shape) is too. SQL after a `COMMIT` is a new transaction, so a
+  failure there leaves the file half applied. When Prisma generates that (an
+  enum block followed by more changes), split it: the block stays, the rest
+  moves into a new migration. A unit test over `prisma/migrations` fails CI
+  otherwise.
+- *Indexes on big tables go CONCURRENTLY, in a deploy of their own.* Once a hot
+  table (`Product`, `ProductVariant`, `Order`, `OrderItem`, `CartItem`, ...) has
+  roughly 100k rows, a new index on it goes in its OWN migration file
+  containing only `CREATE INDEX CONCURRENTLY ...`: Prisma sends a file as one
+  implicit transaction, and CONCURRENTLY cannot run inside one. Such a file
+  must be the only pending migration when it deploys - merge it after the
+  previous migrations are live - because it runs WITHOUT `lock_timeout` (it
+  never blocks reads or writes while it waits, and a timeout would abort it).
+  The script checks this and refuses, before applying anything, a deploy that
+  mixes it with ordinary migrations. A failed CONCURRENTLY run is never marked
+  rolled back automatically: it can leave an INVALID index behind, which a
+  person drops (`SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid`)
+  before `migrate resolve --rolled-back` and a new deploy. On a big table the
+  build can take minutes: raise the step's `timeout` in the same PR.
+- *Expand, then contract.* `buildspec.yml` runs migrations BEFORE `sst deploy`,
+  so the old Lambda serves the new schema for a while. Never drop or rename a
+  column or table that code on main still reads in the same deploy: add the new
+  shape first, ship code that stops using the old one, remove it in a later PR.
+
 **Prisma Studio shows the wrong clock.** Every `DateTime` column is
 `timestamp without time zone` and holds UTC. The app reads them correctly - the
 `PrismaPg` adapter parses them as UTC - but Prisma Studio, and any bare `pg`
