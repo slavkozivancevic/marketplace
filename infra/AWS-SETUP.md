@@ -21,7 +21,7 @@ Legend: 🖥️ = AWS Console click, ⌨️ = terminal command.
 - [ ] **0.3** Install **AWS CLI v2**, then ⌨️ `aws configure` - paste the access
       key/secret, set default region **`eu-central-1`**, output `json`. Verify:
       ⌨️ `aws sts get-caller-identity` (should print your account id).
-- [ ] **0.4** Install **Node 22**. In each repo (`marketplace` and the three
+- [ ] **0.4** Install **Node 24**. In each repo (`marketplace` and the three
       `marketplace-*` siblings): ⌨️ `npm ci`.
 - [ ] **0.5** Rule of thumb: **region = `eu-central-1` everywhere**. Mixing
       regions breaks the SSM/SNS wiring.
