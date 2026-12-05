@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/slavkozivancevic/marketplace/compare/v0.3.0...v0.3.1) (2026-12-05)
+
+
+### Build & Maintenance
+
+* build, CI and previews run on Node 24, the same runtime the Lambdas already use ([#72](https://github.com/slavkozivancevic/marketplace/issues/72)) ([63f8dcf](https://github.com/slavkozivancevic/marketplace/commit/63f8dcf4514a9389b404f372bb7484a263a0c265))
+
 ## [0.3.0](https://github.com/slavkozivancevic/marketplace/compare/v0.2.0...v0.3.0) (2026-12-05)
 
 
