@@ -42,7 +42,15 @@ phases:
       # pgbouncer/pooler endpoint doesn't support (advisory locks). Fatal on
       # failure (timeout-guarded): a migration that doesn't apply must block
       # the deploy, not silently ship app code against the wrong schema.
-      - timeout 120 node scripts/migrate-stage.mjs --stage "$STAGE"
+      # 240s: a migration that hits its lock_timeout is retried for up to 120s
+      # (LOCK_RETRY_BUDGET_MS in scripts/lib/migrationLockTimeout.mjs), plus
+      # one last attempt and the secret lookup. `timeout` signals its whole
+      # process group; the script runs prisma in a group of its own, so on
+      # SIGTERM it lets the running prisma step finish and cleans up after it,
+      # and `-k 60` kills the script only if that takes another minute. A
+      # CONCURRENTLY index on a big table can need more than this - raise it
+      # in the PR that adds one.
+      - timeout -k 60 240 node scripts/migrate-stage.mjs --stage "$STAGE"
       # Data migrations belong IN the migration history, not as extra steps
       # here: `_prisma_migrations` is what guarantees they run exactly once, in
       # order, and stay reproducible. A standing backfill step in the build
