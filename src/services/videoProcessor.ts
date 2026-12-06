@@ -1,7 +1,9 @@
-import { promises as fs } from "fs";
+import { createWriteStream, promises as fs } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 import { randomUUID } from "crypto";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
 
 import {
   GetObjectCommand,
@@ -72,15 +74,18 @@ function extractPosterFrame(
   });
 }
 
-async function streamToBuffer(stream: unknown): Promise<Buffer> {
-  if (stream instanceof Uint8Array) return Buffer.from(stream);
-  if (stream instanceof Buffer) return stream;
-  if (typeof (stream as NodeJS.ReadableStream).pipe === "function") {
-    const chunks: Uint8Array[] = [];
-    for await (const chunk of stream as NodeJS.ReadableStream) {
-      chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-    }
-    return Buffer.concat(chunks);
+// Streams the S3 body straight to disk. pipeline() honours backpressure, so
+// memory stays at one stream buffer (~64 KB) instead of the whole video twice
+// over (the chunk array plus the Buffer.concat copy), and it destroys both
+// streams if either side fails, so no file handle or socket is left open.
+async function streamToFile(body: unknown, destination: string): Promise<void> {
+  if (body instanceof Uint8Array) {
+    await fs.writeFile(destination, body);
+    return;
+  }
+  if (body instanceof Readable) {
+    await pipeline(body, createWriteStream(destination));
+    return;
   }
   throw new VideoProcessorError("Unsupported S3 Body type");
 }
@@ -111,8 +116,7 @@ export async function processVideo({
     );
     if (!object.Body) throw new VideoProcessorError("S3 object body is empty");
 
-    const buffer = await streamToBuffer(object.Body);
-    await fs.writeFile(sourcePath, buffer);
+    await streamToFile(object.Body, sourcePath);
 
     const meta = await probe(sourcePath);
     await extractPosterFrame(sourcePath, framePath);
