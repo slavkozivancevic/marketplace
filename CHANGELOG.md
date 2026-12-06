@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/slavkozivancevic/marketplace/compare/v0.3.0...v0.3.1) (2026-12-06)
+
+
+### Build & Maintenance
+
+* build, CI and previews run on Node 24, the same runtime the Lambdas already use ([#72](https://github.com/slavkozivancevic/marketplace/issues/72)) ([63f8dcf](https://github.com/slavkozivancevic/marketplace/commit/63f8dcf4514a9389b404f372bb7484a263a0c265))
+* product video processing streams the upload from S3 straight to disk instead of holding the whole file in memory twice, so a 50 MB video uses ~64 KB of Lambda memory instead of ~100 MB ([#74](https://github.com/slavkozivancevic/marketplace/issues/74)) ([0b7d0a6](https://github.com/slavkozivancevic/marketplace/commit/0b7d0a638e5e1408f9c4af6a53658588106113a1))
+
 ## [0.3.0](https://github.com/slavkozivancevic/marketplace/compare/v0.2.0...v0.3.0) (2026-12-05)
 
 
