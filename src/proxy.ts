@@ -7,6 +7,7 @@ import { prisma } from "@/core/db/prisma";
 import { SluggedEntityType } from "@/generated/prisma/client";
 import { notFoundResponse } from "@/lib/seo/notFoundResponse";
 import { resolveRetiredSlug } from "@/lib/seo/slugHistory";
+import { anyLocaleSlug } from "@/lib/i18n/anyLocaleSlug";
 import { isScannerPath } from "@/lib/security/scannerPaths";
 import { hasFileExtension, isPublicAssetPath } from "@/lib/security/publicAssets";
 import {
@@ -105,6 +106,10 @@ const ENTITY_TYPE: Record<"product" | "category" | "brand", SluggedEntityType> =
  * locale, falling back to the default one - so the proxy 404s exactly when the
  * page would have called `notFound()`, and stays out of the way when the page
  * has a 308 to issue.
+ *
+ * A slug matches in any locale, like the pages' own lookups (`/sr/brendovi/
+ * <en-slug>` renders). `anyLocaleSlug` names the locales so the lookup is an
+ * index probe: this runs before the page's cache, on every detail hit.
  */
 async function entityExists(entity: EntityDetail): Promise<boolean> {
   const { kind, slug, isId, locale } = entity;
@@ -119,20 +124,20 @@ async function entityExists(entity: EntityDetail): Promise<boolean> {
       return !!row;
     }
     const row = await prisma.product.findFirst({
-      where: { status: "PUBLISHED", deletedAt: null, translations: { some: { slug } } },
+      where: { status: "PUBLISHED", deletedAt: null, translations: { some: anyLocaleSlug(slug) } },
       select: { id: true },
     });
     return !!row;
   }
   if (kind === "category") {
     const row = await prisma.categoryTranslation.findFirst({
-      where: isId ? { categoryId: slug, locale: byId } : { slug },
+      where: isId ? { categoryId: slug, locale: byId } : anyLocaleSlug(slug),
       select: { categoryId: true },
     });
     return !!row;
   }
   const row = await prisma.brandTranslation.findFirst({
-    where: isId ? { brandId: slug, locale: byId } : { slug },
+    where: isId ? { brandId: slug, locale: byId } : anyLocaleSlug(slug),
     select: { brandId: true },
   });
   return !!row;

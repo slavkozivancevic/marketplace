@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 
 import { prisma, type TransactionClient } from "@/core/db/prisma";
 import { slugify } from "@/lib/utils";
+import { anyLocaleSlug } from "@/lib/i18n/anyLocaleSlug";
 import { handleActionError } from "@/features/common/errors/domainErrors";
 import { requirePermission } from "@/lib/auth/permissions";
 import { resolveRequestContext } from "@/lib/auth/resolveRequestContext";
@@ -18,7 +19,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type TranslationImportRow = {
-  /** Default-locale slug or product UUID. */
+  /** Product UUID, or its slug - the default-locale one, as the export writes it. */
   productRef: string;
   locale: string;
   title: string;
@@ -95,8 +96,13 @@ export async function exportTranslationsCsv(): Promise<
   }
 }
 
-/** Resolves a productRef (UUID or default-locale slug) to a product id within
- *  the caller's org. Returns null when it doesn't resolve / isn't theirs. */
+/** Resolves a productRef (UUID or slug) to a product id within the caller's
+ *  org. Returns null when it doesn't resolve / isn't theirs.
+ *
+ *  The export writes the default-locale slug, so that is tried first: a slug
+ *  is unique per locale only, and another product in the same org may hold the
+ *  same string in another locale. The any-locale lookup is the fallback for a
+ *  hand-written file that used a translated slug. */
 async function resolveProductId(
   ref: string,
   organizationId: string,
@@ -108,10 +114,16 @@ async function resolveProductId(
     });
     return p?.id ?? null;
   }
-  const tr = await prisma.productTranslation.findFirst({
-    where: { slug: ref, product: { organizationId, deletedAt: null } },
-    select: { productId: true },
-  });
+  const product = { organizationId, deletedAt: null };
+  const tr =
+    (await prisma.productTranslation.findFirst({
+      where: { locale: DEFAULT_LOCALE, slug: ref, product },
+      select: { productId: true },
+    })) ??
+    (await prisma.productTranslation.findFirst({
+      where: { ...anyLocaleSlug(ref), product },
+      select: { productId: true },
+    }));
   return tr?.productId ?? null;
 }
 
@@ -236,10 +248,7 @@ export async function bulkUpsertTranslations(
       }
     }
 
-    for (const productId of affected) {
-      revalidateProductCache(ctx.organizationId, productId);
-    }
-
+    // Audit before the cache invalidation, never after it (CLAUDE.md, Cache).
     if (result.upserted > 0) {
       await recordAudit({
         action: "product.bulk_updated",
@@ -252,6 +261,10 @@ export async function bulkUpsertTranslations(
           errors: result.errors.length,
         },
       });
+    }
+
+    for (const productId of affected) {
+      revalidateProductCache(ctx.organizationId, productId);
     }
 
     return { error: false, result };

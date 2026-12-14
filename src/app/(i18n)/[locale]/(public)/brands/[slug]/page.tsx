@@ -11,6 +11,7 @@ import { getPathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { getBrandName } from "@/features/brands/utils/translations";
 import { CacheTags } from "@/lib/cache/tags";
+import { anyLocaleSlug } from "@/lib/i18n/anyLocaleSlug";
 import { absoluteUrl } from "@/lib/seo/jsonLd";
 import { Footer } from "@/components/layout/footer";
 import { BrandPageHeader, brandHeaderProps } from "@/features/brands/components/BrandPageHeader";
@@ -45,15 +46,24 @@ interface BrandPageProps {
  * The page layer then decides whether to redirect to the locale-correct
  * canonical URL or render with the brand's default-locale fallback
  * content.
+ *
+ * The URL's own locale is tried first, like the product page: a slug is
+ * unique per locale only, so another brand may hold the same string in
+ * another locale, and the visitor on `/sr/...` means the `sr` one.
  */
-async function fetchBrandBySlugAnyLocale(slug: string) {
+async function fetchBrandBySlugAnyLocale(locale: string, slug: string) {
   "use cache";
   cacheTag(CacheTags.brands.all());
 
-  const translationRow = await prisma.brandTranslation.findFirst({
-    where: { slug },
-    select: { brandId: true },
-  });
+  const translationRow =
+    (await prisma.brandTranslation.findUnique({
+      where: { locale_slug: { locale, slug } },
+      select: { brandId: true },
+    })) ??
+    (await prisma.brandTranslation.findFirst({
+      where: anyLocaleSlug(slug),
+      select: { brandId: true },
+    }));
   if (!translationRow) return null;
 
   cacheTag(CacheTags.brands.byId(translationRow.brandId));
@@ -89,7 +99,7 @@ export async function generateMetadata({
   params,
 }: BrandPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
-  const brand = await fetchBrandBySlugAnyLocale(slug);
+  const brand = await fetchBrandBySlugAnyLocale(locale, slug);
   if (!brand) return {};
 
   const localT =
@@ -165,7 +175,7 @@ export default async function BrandDetailPage({ params }: BrandPageProps) {
     notFound();
   }
 
-  const brand = await fetchBrandBySlugAnyLocale(slug);
+  const brand = await fetchBrandBySlugAnyLocale(locale, slug);
   if (!brand) notFound();
 
   // Slug came from another locale - 308 to this locale's canonical slug.

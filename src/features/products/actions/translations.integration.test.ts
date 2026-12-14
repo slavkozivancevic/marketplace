@@ -138,4 +138,46 @@ describe("bulkUpsertTranslations - CSV import", () => {
     expect(result.upserted).toBe(1);
     expect(await translation(product.id, "sr")).toMatchObject({ title: "Vidzet" });
   });
+
+  it("prefers the product whose DEFAULT-locale slug is the ref over one holding it in another locale", async () => {
+    // A slug is unique per locale only. The any-locale index scan reaches `de`
+    // before `en`, so without the default-locale probe first, re-importing an
+    // untouched export would write A's rows onto B. B's row is inserted first,
+    // so a sequential scan (which a tiny test table may get) reaches it first
+    // as well: without the fix, both plans pick B.
+    const org = await createOrganization();
+    testOrgId = org.id;
+    const a = await createProduct({ organizationId: org.id });
+    const b = await createProduct({ organizationId: org.id });
+    await prisma.productTranslation.create({
+      data: { productId: b.id, locale: "de", title: "Sandalen", slug: "sandale", description: "d" },
+    });
+    await prisma.productTranslation.create({
+      data: { productId: a.id, locale: "en", title: "Sandals", slug: "sandale", description: "d" },
+    });
+
+    const result = await upsert([
+      { productRef: "sandale", locale: "sr", title: "Sandale", description: "Opis" },
+    ]);
+
+    expect(result.upserted).toBe(1);
+    expect(await translation(a.id, "sr")).toMatchObject({ title: "Sandale" });
+    expect(await translation(b.id, "sr")).toBeNull();
+  });
+
+  it("still resolves a ref that is only a translated slug", async () => {
+    const org = await createOrganization();
+    testOrgId = org.id;
+    const product = await createProduct({ organizationId: org.id });
+    await prisma.productTranslation.create({
+      data: { productId: product.id, locale: "de", title: "Lampe", slug: "lampe", description: "d" },
+    });
+
+    const result = await upsert([
+      { productRef: "lampe", locale: "sr", title: "Lampa", description: "Opis" },
+    ]);
+
+    expect(result.upserted).toBe(1);
+    expect(await translation(product.id, "sr")).toMatchObject({ title: "Lampa" });
+  });
 });
