@@ -11,6 +11,7 @@ import { expireAtNextPriceChange } from "@/features/pricing/db/projection";
 import { getPathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { CacheTags } from "@/lib/cache/tags";
+import { anyLocaleSlug } from "@/lib/i18n/anyLocaleSlug";
 import { SerializedPublicProduct } from "@/types/types";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -78,15 +79,7 @@ export async function generateMetadata({
   // Mirror the locale-agnostic resolution in `fetchPublicProductBySlug` so the
   // metadata (title, hreflang) is populated even when the URL carries another
   // locale's slug (a product with no translation in the active locale).
-  const translationRow =
-    (await prisma.productTranslation.findUnique({
-      where: { locale_slug: { locale, slug } },
-      select: { productId: true },
-    })) ??
-    (await prisma.productTranslation.findFirst({
-      where: { slug },
-      select: { productId: true },
-    }));
+  const translationRow = await findPublishedTranslation(locale, slug);
   if (!translationRow) return {};
 
   const product = await prisma.product.findFirst({
@@ -370,6 +363,28 @@ export default async function PublicProductPage({
  * UI locale even if the URL slug came from a different one - though in
  * practice next-intl's `pathnames` keeps them in lockstep).
  */
+/**
+ * The translation row a product URL resolves to: the URL's own locale first,
+ * then the slug in any locale - and only among published, live products, the
+ * same rule the proxy's existence check applies. A slug is unique per locale
+ * only, so a draft may hold in one locale the string a published product holds
+ * in another; picking the draft's row would make the page `notFound()` (a soft
+ * 404 with status 200) on a URL the proxy has already let through.
+ */
+async function findPublishedTranslation(locale: string, slug: string) {
+  const product = { status: "PUBLISHED" as const, deletedAt: null };
+  return (
+    (await prisma.productTranslation.findFirst({
+      where: { locale, slug, product },
+      select: { productId: true },
+    })) ??
+    (await prisma.productTranslation.findFirst({
+      where: { ...anyLocaleSlug(slug), product },
+      select: { productId: true },
+    }))
+  );
+}
+
 async function fetchPublicProductBySlug(
   locale: string,
   slug: string,
@@ -384,15 +399,7 @@ async function fetchPublicProductBySlug(
   // prefix (e.g. `/sr/proizvodi/<en-slug>`). Rather than 404 - or switch the
   // whole app's locale - we render the product in the visitor's locale and let
   // the `getProduct*` helpers fall back per field to the default-locale text.
-  const translationRow =
-    (await prisma.productTranslation.findUnique({
-      where: { locale_slug: { locale, slug } },
-      select: { productId: true },
-    })) ??
-    (await prisma.productTranslation.findFirst({
-      where: { slug },
-      select: { productId: true },
-    }));
+  const translationRow = await findPublishedTranslation(locale, slug);
   if (!translationRow) return null;
 
   cacheTag(CacheTags.products.publicById(translationRow.productId));

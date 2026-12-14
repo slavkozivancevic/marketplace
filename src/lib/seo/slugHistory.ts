@@ -1,6 +1,7 @@
 import { prisma, type TransactionClient } from "@/core/db/prisma";
 import { SluggedEntityType } from "@/generated/prisma/client";
 import { DEFAULT_LOCALE } from "@/i18n/config";
+import { anyLocaleSlug } from "@/lib/i18n/anyLocaleSlug";
 
 /**
  * Slug-history helpers. When an entity's per-locale slug is renamed we keep the
@@ -64,7 +65,9 @@ export async function clearSlugHistory(
  * Resolves a retired slug to the entity's CURRENT slug in the requested locale,
  * or null when the slug isn't in history or the entity is gone/unpublished
  * (caller should then 404). Looks up the slug in the requested locale first,
- * then in any locale (mirroring the locale-agnostic page lookup).
+ * then in any locale (mirroring the locale-agnostic page lookup). Runs on every
+ * detail URL the proxy could not find, junk slugs from bots included, so the
+ * any-locale step goes through `anyLocaleSlug` to stay an index probe.
  */
 export async function resolveRetiredSlug(
   entityType: SluggedEntityType,
@@ -77,7 +80,7 @@ export async function resolveRetiredSlug(
       select: { entityId: true },
     })) ??
     (await prisma.slugHistory.findFirst({
-      where: { entityType, slug },
+      where: { entityType, ...anyLocaleSlug(slug) },
       select: { entityId: true },
     }));
   if (!hit) return null;

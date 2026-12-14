@@ -11,6 +11,7 @@ import { getPathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { getCategoryName } from "@/features/categories/utils/translations";
 import { CacheTags } from "@/lib/cache/tags";
+import { anyLocaleSlug } from "@/lib/i18n/anyLocaleSlug";
 import { absoluteUrl } from "@/lib/seo/jsonLd";
 import { Footer } from "@/components/layout/footer";
 import { PublicProductsPage } from "@/features/products/components/PublicProductsPage";
@@ -48,15 +49,24 @@ interface CategoryPageProps {
  * cross-language crawler) should land on the category page, not a 404.
  * The page layer then redirects to the locale-correct canonical URL or
  * falls back to the default-locale translation.
+ *
+ * The URL's own locale is tried first, like the product page: a slug is
+ * unique per locale only, so another category may hold the same string in
+ * another locale, and the visitor on `/sr/...` means the `sr` one.
  */
-async function fetchCategoryBySlugAnyLocale(slug: string) {
+async function fetchCategoryBySlugAnyLocale(locale: string, slug: string) {
   "use cache";
   cacheTag(CacheTags.categories.all());
 
-  const translationRow = await prisma.categoryTranslation.findFirst({
-    where: { slug },
-    select: { categoryId: true },
-  });
+  const translationRow =
+    (await prisma.categoryTranslation.findUnique({
+      where: { locale_slug: { locale, slug } },
+      select: { categoryId: true },
+    })) ??
+    (await prisma.categoryTranslation.findFirst({
+      where: anyLocaleSlug(slug),
+      select: { categoryId: true },
+    }));
   if (!translationRow) return null;
 
   cacheTag(CacheTags.categories.byId(translationRow.categoryId));
@@ -134,7 +144,7 @@ export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
-  const category = await fetchCategoryBySlugAnyLocale(slug);
+  const category = await fetchCategoryBySlugAnyLocale(locale, slug);
   if (!category) return {};
 
   const localT =
@@ -216,7 +226,7 @@ export default async function CategoryDetailPage({ params }: CategoryPageProps) 
     notFound();
   }
 
-  const category = await fetchCategoryBySlugAnyLocale(slug);
+  const category = await fetchCategoryBySlugAnyLocale(locale, slug);
   if (!category) notFound();
 
   const localTranslation = category.translations.find((tr) => tr.locale === locale);
