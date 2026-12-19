@@ -39,7 +39,7 @@ The platform will never have paying traffic, so every piece is chosen to cost no
 - **Neon** serverless Postgres scales to zero; **Lambda + CloudFront**, **DynamoDB on-demand**, **SQS/SNS** and **SES** bill per use and sit inside their free tiers.
 - **No Redis, no NAT gateway, no always-on container.** Rate limiting is an in-process fixed window (`src/lib/rateLimit/limiter.ts`) behind one swappable function; the Next.js cache lives in S3 + DynamoDB through OpenNext; chat state is DynamoDB.
 - **Crons run weekly or monthly, never every minute** - a per-minute job would keep the database awake. Correctness never depends on them: prices flip on the first read after a window boundary, and the monthly job only extends the horizon.
-- **CodeBuild on a MEDIUM host** (half the per-minute rate of LARGE, about the same build time), log retention of two weeks, eight CloudWatch alarms inside the free ten.
+- **CodeBuild on a MEDIUM host** (half the per-minute rate of LARGE, about the same build time), log retention of two weeks, nine CloudWatch alarms inside the free ten.
 - **AI review moderation** (Anthropic Claude Haiku) is built and env-gated, and switched off on the demo stage: reviews are moderated by hand.
 
 ---
@@ -66,7 +66,7 @@ Multi-tenant e-commerce storefront. Organizations (sellers) manage products with
 - **Sub-orders per seller** - every order is split into `OrderSellerPart`s at creation; a seller ships, cancels or settles cash on delivery only for their own part, with money snapshotted per part, and **COD balances** track the commission each seller owes the platform (or is owed back when a platform-funded coupon ran deeper than the commission).
 - **Storefront promises** - each seller's delivery lead time and return window are shown before purchase and enforced after it; a cart page with free-delivery progress; an admin-managed trust strip; every remote image retries instead of breaking.
 - **Safe deletes** - a delete that would cascade or null out dependents is refused by the db layer (`assertNotInUse`), and the admin dialog explains why before the click.
-- **Observability** - request-scoped structured logs, CloudWatch metric filters and alarms (webhook and checkout failures, 5xx, app errors, p95 latency, queries per request, Lambda errors and throttles), a Grafana Cloud dashboard with read-only access, and Neon wake-ups reported separately from genuinely slow queries.
+- **Observability** - request-scoped structured logs, CloudWatch metric filters and alarms (webhook and checkout failures, 5xx, app errors, p95 latency, queries per request, sustained slow queries, Lambda errors and throttles), a Grafana Cloud dashboard with read-only access, and Neon wake-ups reported separately from genuinely slow queries.
 - **Real 404s** - under `cacheComponents` a page cannot set its own status, so `proxy.ts` answers unknown routes, unservable URL shapes and missing slugs with a real 404 before rendering.
 - **Public demo accounts** - see [Try it](#try-it---one-click-no-sign-up); `src/features/demo`.
 - **UI consistency** - one scrollbar look on every platform from a single source, `IconButton` whose label is both tooltip and accessible name (long press on touch), hover effects with a touch equivalent, loading skeletons for every data-heavy route.
