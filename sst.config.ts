@@ -233,7 +233,7 @@ export default $config({
     // same as Embedded Metric Format but needs no instrumentation library.
     //
     // BUDGET - the free tier is 10 custom metrics and 10 alarm metrics, and we
-    // stay inside it deliberately (see ROADMAP #23): 9 filters, 8 alarms, no
+    // stay inside it deliberately (see ROADMAP #23): 9 filters, 9 alarms, no
     // composite alarm (those are $0.50/month and CodeDeploy accepts a plain
     // list of up to 10 alarms anyway). Dimensions are the trap here: making
     // `model` or `route` a dimension would multiply one metric into dozens at
@@ -402,6 +402,37 @@ export default $config({
         period: 900,
         evaluationPeriods: 1,
         alarmDescription: "A request issued an unusual number of queries (N+1 suspect).",
+      });
+
+      // A regressed query plan on a page with steady traffic does not
+      // necessarily move the site-wide p95 above, so it would go unnoticed
+      // until a complaint. This counts the queries themselves. Sustained, not
+      // one event: right after a deploy every cache is empty and every page
+      // re-renders at once against a cold buffer cache, and the queries pay
+      // 200-700ms each. Those are genuine slow queries - a Neon wake is
+      // already counted apart (DbColdStarts) and never reaches this metric.
+      //
+      // Measured on staging over 30 days (2026-11-19 to 2026-12-19), with a
+      // 15-minute window sliding in 5-minute steps, because CloudWatch does
+      // not evaluate on the same bin edges as a chart: the background is 0-6,
+      // a post-deploy burst reaches 57 in one window, and the most any burst
+      // held for two windows in a row was 18. 25 keeps a margin over that.
+      //
+      // What it does not catch: a regression on a page viewed less than about
+      // once a minute never adds up to 25 per 15 minutes. That case is found
+      // in the logs (query below), not here. And production has not been
+      // measured - re-run the same measurement on its traffic before relying
+      // on this value there, since the count scales with request volume.
+      alarm("SlowQueries", {
+        namespace,
+        metricName: "SlowQueries",
+        statistic: "Sum",
+        comparisonOperator: "GreaterThanOrEqualToThreshold",
+        threshold: 25,
+        period: 900,
+        evaluationPeriods: 2,
+        alarmDescription:
+          'Slow queries sustained for 30 minutes. Logs Insights: filter msg = "slow_query" | stats count(), max(durationMs) by model, operation',
       });
 
       // The two AWS-native metrics: free, and they catch what our own logger
