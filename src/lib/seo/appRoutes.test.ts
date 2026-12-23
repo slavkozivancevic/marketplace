@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { routing } from "@/i18n/routing";
-import { isUnknownLocalePath, routeKeyOf } from "./appRoutes";
+import { isUnknownLocalePath, isUnknownUnprefixedPath, routeKeyOf } from "./appRoutes";
 
 describe("isUnknownLocalePath", () => {
   it("reports unknown locale-prefixed URLs, which the catch-all answered 200", () => {
@@ -70,6 +70,43 @@ describe("isUnknownLocalePath", () => {
   it("ignores everything without a real locale prefix", () => {
     for (const path of ["/", "/products", "/api/products", "/sitemap.xml", "/xx/whatever"]) {
       expect(isUnknownLocalePath(path), path).toBe(false);
+    }
+  });
+});
+
+describe("isUnknownUnprefixedPath", () => {
+  it("reports unprefixed URLs no locale can serve - the scanner sweeps that 307'd or 500'd", () => {
+    for (const path of [
+      "/git-credentials",
+      "/.kube/config",
+      "/foo.bar/x",
+      "/wp-admin/setup",
+      "/xx/whatever",
+      "/dashboard/typo",
+    ]) {
+      expect(isUnknownUnprefixedPath(path), path).toBe(true);
+    }
+  });
+
+  it("leaves unprefixed routes to next-intl's locale redirect, in every locale's spelling", () => {
+    for (const path of [
+      "/",
+      "/products",
+      "/products/some-slug",
+      "/proizvodi",
+      "/marken/eine-marke",
+      "/cart",
+      "/dashboard",
+      "/sign-in",
+      "/sign-in/factor-one",
+    ]) {
+      expect(isUnknownUnprefixedPath(path), path).toBe(false);
+    }
+  });
+
+  it("ignores locale-prefixed URLs and the API, which other checks settle", () => {
+    for (const path of ["/en/nepostojeca", "/sr", "/api/products", "/api/", "/api", "/trpc/x"]) {
+      expect(isUnknownUnprefixedPath(path), path).toBe(false);
     }
   });
 });

@@ -1,6 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import createIntlMiddleware from "next-intl/middleware";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { routing } from "@/i18n/routing";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "@/i18n/config";
 import { prisma } from "@/core/db/prisma";
@@ -17,7 +17,7 @@ import {
   localizedTemplates,
   parseEntityDetail,
 } from "@/lib/seo/storefrontPaths";
-import { isUnknownLocalePath } from "@/lib/seo/appRoutes";
+import { isUnknownLocalePath, isUnknownUnprefixedPath } from "@/lib/seo/appRoutes";
 import { THEME_COOKIE_NAME } from "@/providers/theme/constants";
 import { normalizeCountryCode } from "@/lib/i18n/countries";
 import { withPublicRedirect } from "@/lib/i18n/publicRedirect";
@@ -213,41 +213,98 @@ const LOCALE_AGNOSTIC_FILES = new Set([
   "/manifest.webmanifest",
 ]);
 
-export default clerkMiddleware(async (auth, req) => {
+/**
+ * URLs answered 404 before Clerk runs at all, or null for everything else.
+ *
+ * BEFORE CLERK, not merely before `auth.protect()`. On a Clerk development
+ * instance (staging, for now) `clerkMiddleware` itself answers any browser-like
+ * request without a dev-browser cookie with a 307 to Clerk's handshake, before
+ * our handler is even called - so a scanner sweeping `/.env`, `/.git/config`
+ * and friends cost two invocations each, and for some paths Clerk's own
+ * handling ended in a 500 (measured in the CloudFront access log, 2026-12-23).
+ * None of these answers depends on who is asking, so none of them needs Clerk.
+ */
+function settleBeforeAuth(req: NextRequest): NextResponse | null {
   const { pathname } = req.nextUrl;
+  const theme = () => req.cookies.get(THEME_COOKIE_NAME)?.value;
 
-  // Vulnerability scanners, answered before anything else runs. Every error
-  // logged on staging in 24h came from these paths and none from a real page;
-  // letting them through renders a page, which can wake Neon (metered on the
-  // Free plan) and fills the AppErrors metric whose alarm pages a human.
-  // 404 rather than 403: it tells the scanner nothing it did not already know.
+  // Vulnerability scanners. Every error logged on staging in 24h came from
+  // these paths and none from a real page; letting them through renders a
+  // page, which can wake Neon (metered on the Free plan) and fills the
+  // AppErrors metric whose alarm pages a human. 404 rather than 403: it tells
+  // the scanner nothing it did not already know.
   if (isScannerPath(pathname)) {
     return new NextResponse(null, { status: 404 });
   }
 
-  // File-shaped URLs are settled here, before auth and before next-intl.
-  // Neither applies to a file: `auth.protect()` would 307 `/favicon.ico` to
-  // sign-in, and next-intl would redirect it to `/en/favicon.ico`, which no
-  // route serves. Blocklists lose to scanners that invent new filenames, so the
-  // rule is inverted - a path whose last segment carries an extension is served
-  // only if it is one of ours, and every other one is answered 404 with no
-  // render, no database wake-up and no error log.
-  if (hasFileExtension(pathname)) {
-    return isPublicAssetPath(pathname)
-      ? NextResponse.next()
-      : new NextResponse(null, { status: 404 });
+  // File-shaped URLs. Blocklists lose to scanners that invent new filenames,
+  // so the rule is inverted - a path whose last segment carries an extension
+  // is served only if it is one of ours (that case is let through in the
+  // handler below), and every other one is answered 404 with no render, no
+  // database wake-up and no error log.
+  if (hasFileExtension(pathname) && !isPublicAssetPath(pathname)) {
+    return new NextResponse(null, { status: 404 });
   }
 
-  // Locale-prefixed URLs that match no route in any locale. Deliberately
-  // ahead of `auth.protect()`: a URL that does not exist should 404 for
-  // everyone, not 307 signed-out visitors (and Googlebot, and uptime monitors)
-  // to a sign-in page while answering signed-in users with a soft 200. The
-  // route table is generated from `routing.pathnames` and guarded by
-  // `appRoutes.test.ts`, so an unregistered new route fails CI rather than
-  // 404ing in production - see appRoutes.ts.
+  // `/api` itself. `api/[...unknown]` needs at least one segment, so the bare
+  // prefix used to fall through to `[locale]` with the locale "api" and 500
+  // in the locale layout (staging, `/api/` from a scanner).
+  if (pathname === "/api" || pathname === "/api/") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  // Locale-prefixed URLs that match no route in any locale. A URL that does
+  // not exist should 404 for everyone, not 307 signed-out visitors (and
+  // Googlebot, and uptime monitors) to a sign-in page while answering
+  // signed-in users with a soft 200. The route table is generated from
+  // `routing.pathnames` and guarded by `appRoutes.test.ts`, so an unregistered
+  // new route fails CI rather than 404ing in production - see appRoutes.ts.
   if (isUnknownLocalePath(pathname)) {
-    const locale = pathname.split("/").filter(Boolean)[0];
-    return notFoundResponse(locale, req.cookies.get(THEME_COOKIE_NAME)?.value);
+    return notFoundResponse(pathname.split("/").filter(Boolean)[0], theme());
+  }
+
+  // The same for URLs with no locale at all (`/git-credentials`,
+  // `/.kube/config`). `.well-known` is left alone on purpose, as everywhere
+  // else in the proxy: it is a real standard (ACME, security.txt).
+  if (isUnknownUnprefixedPath(pathname) && !isPublicAssetPath(pathname)) {
+    return notFoundResponse(DEFAULT_LOCALE, theme());
+  }
+
+  return null;
+}
+
+const CLERK_HANDSHAKE_PARAM = "__clerk_handshake";
+
+export default async function proxy(req: NextRequest, event: NextFetchEvent) {
+  const settled = settleBeforeAuth(req);
+  if (settled) return settled;
+
+  try {
+    return await clerk(req, event);
+  } catch (error) {
+    // A `__clerk_handshake` token that is not a JWT - truncated, or pasted
+    // from a log with an ellipsis in it - makes Clerk throw instead of treating
+    // the visitor as signed out, and the request ends in a 500 (staging,
+    // 2026-12-23). The same URL without the token is a normal visit: Clerk
+    // starts a fresh handshake if it needs one.
+    if (req.nextUrl.searchParams.has(CLERK_HANDSHAKE_PARAM)) {
+      const url = req.nextUrl.clone();
+      url.searchParams.delete(CLERK_HANDSHAKE_PARAM);
+      return withPublicRedirect(req.headers, NextResponse.redirect(url));
+    }
+    throw error;
+  }
+}
+
+const clerk = clerkMiddleware(async (auth, req) => {
+  const { pathname } = req.nextUrl;
+
+  // Our own files (the others were answered 404 in `settleBeforeAuth`). Not
+  // for auth and not for next-intl: `auth.protect()` would 307 `/favicon.ico`
+  // to sign-in, and next-intl would redirect it to `/en/favicon.ico`, which no
+  // route serves.
+  if (hasFileExtension(pathname)) {
+    return NextResponse.next();
   }
 
   if (!publicRoutes(req)) {

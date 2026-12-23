@@ -123,9 +123,12 @@ export default $config({
     //
     // Standard (v1) logging into S3, because it is the free kind: CloudFront
     // charges nothing to deliver these files, where v2 into CloudWatch Logs
-    // bills ingestion. What remains is S3 itself - a few hundred small PUTs a
-    // month and kilobytes of storage, well under a cent - and the lifecycle
-    // rule keeps the storage from growing.
+    // bills ingestion. What remains is S3 itself: CloudFront writes a file
+    // every few minutes per edge, measured at ~7 an hour on staging traffic
+    // (2026-12-23), so ~5k PUTs a month - about 3 cents - plus kilobytes of
+    // storage. The lifecycle rule keeps the storage from growing, and the
+    // AccessLogsGrowth alarm below emails when the PUT rate doubles, because
+    // more traffic means more files and nothing else would say so.
     //
     // v1 delivery writes with ACLs (the `awslogsdelivery` account needs
     // FULL_CONTROL), so this bucket is plain Pulumi with ACLs enabled rather
@@ -315,7 +318,8 @@ export default $config({
     // same as Embedded Metric Format but needs no instrumentation library.
     //
     // BUDGET - the free tier is 10 custom metrics and 10 alarm metrics, and we
-    // stay inside it deliberately (see ROADMAP #23): 9 filters, 9 alarms, no
+    // stay inside it deliberately (see ROADMAP #23): 9 filters, 10 alarms - the
+    // tier is FULL, so a new alarm means retiring one or paying $0.10 - no
     // composite alarm (those are $0.50/month and CodeDeploy accepts a plain
     // list of up to 10 alarms anyway). Dimensions are the trap here: making
     // `model` or `route` a dimension would multiply one metric into dozens at
@@ -531,6 +535,30 @@ export default $config({
         alarmDescription:
           'Slow queries sustained: 100 or more in the last hour. Logs Insights: filter msg = "slow_query" | stats count(), max(durationMs) by model, operation',
       });
+
+      // The access-log bill, watched. S3 charges per PUT, CloudFront's PUT
+      // count grows with traffic, and the lifecycle rule deletes each file
+      // after 30 days - so the bucket's object count IS the number of PUTs in
+      // the last 30 days. ~5k at the time of writing (~3 cents a month); the
+      // alarm fires at 10k (~5 cents), i.e. as soon as the cost has doubled,
+      // which is the moment to decide whether to keep the logs. An AWS budget
+      // would say the same but costs money: only the first two are free and
+      // both are taken. NumberOfObjects is one of S3's free daily storage
+      // metrics, published about once a day, so the alarm lags by a day.
+      if (accessLogs) {
+        alarm("AccessLogsGrowth", {
+          namespace: "AWS/S3",
+          metricName: "NumberOfObjects",
+          dimensions: { BucketName: accessLogs.bucket, StorageType: "AllStorageTypes" },
+          statistic: "Average",
+          comparisonOperator: "GreaterThanThreshold",
+          threshold: 10_000,
+          period: 86400,
+          evaluationPeriods: 1,
+          alarmDescription:
+            "CloudFront access logs: over 10k files kept (30-day expiry), so S3 PUTs cost over ~5 cents a month. Traffic grew - decide whether to keep logging (sst.config.ts, AccessLogs).",
+        });
+      }
 
       // The two AWS-native metrics: free, and they catch what our own logger
       // cannot - a function that died before it could log (timeout, OOM, a

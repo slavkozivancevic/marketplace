@@ -97,3 +97,20 @@ export function isUnknownLocalePath(pathname: string): boolean {
   if (rest === null) return false;
   return !ROUTE_PATTERNS.some((pattern) => pattern.test(rest));
 }
+
+/**
+ * The other half of `isUnknownLocalePath`: a URL with NO locale prefix that no
+ * locale's route table can serve either - `/git-credentials`, `/.kube/config`,
+ * `/foo.bar/x`. next-intl would only redirect it to `/en/git-credentials` to
+ * 404 there, and before that `auth.protect()` met it: on staging that was a
+ * 307 to sign-in for some scanners and a 500 for others, never a 404.
+ *
+ * An unprefixed URL that IS a route in some locale (`/products`, `/proizvodi`,
+ * `/sign-in`, `/`) returns false, so next-intl still redirects it. `/api` and
+ * `/trpc` are not pages and are settled by the API branch of the proxy.
+ */
+export function isUnknownUnprefixedPath(pathname: string): boolean {
+  const first = pathname.split("/").filter(Boolean)[0];
+  if (first === undefined || isLocale(first) || first === "api" || first === "trpc") return false;
+  return !ROUTE_PATTERNS.some((pattern) => pattern.test(pathname));
+}

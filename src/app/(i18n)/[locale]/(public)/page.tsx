@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { hasLocale } from "next-intl";
 import { Suspense } from "react";
 import { safeAuth } from "@/lib/auth/safeAuth";
 import { Link, getPathname } from "@/i18n/navigation";
@@ -122,6 +124,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   // Route segment, not getLocale() - see the products list page for why.
   const { locale } = await params;
+  // The locale layout 404s an unknown locale, but Next runs this in parallel
+  // with it, so this reached `absoluteUrl(undefined)` first and logged a
+  // TypeError (staging, 2026-12-23). The proxy keeps such URLs away now; this
+  // keeps the page from throwing if one ever gets through.
+  if (!hasLocale(routing.locales, locale)) notFound();
   const t = await getTranslations({ locale });
 
   const languages: Record<string, string> = {};
