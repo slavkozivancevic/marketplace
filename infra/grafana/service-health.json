@@ -245,7 +245,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Failures",
-      "description": "Bars, not lines: these are counts of discrete events, and a line between two failures implies failures in between that never happened. CheckoutFailures and WebhookFailures alarm at 1 - a single one means money moved and the order may not have. 'slow queries' here excludes database wake-ups, which have their own panel; SlowQueries alarms at 25 per 15 minutes held for 30 minutes (sst.config.ts), so a post-deploy burst alone stays quiet - read the bars at that scale.",
+      "description": "Bars, not lines: these are counts of discrete events, and a line between two failures implies failures in between that never happened. CheckoutFailures and WebhookFailures alarm at 1 - a single one means money moved and the order may not have. 'slow queries' here excludes database wake-ups, which have their own panel; SlowQueries alarms at 100 in the last hour (sst.config.ts), so a post-deploy burst alone stays quiet - read the bars at that scale.",
       "datasource": { "type": "cloudwatch", "uid": "${datasource}" },
       "gridPos": { "h": 8, "w": 16, "x": 8, "y": 8 },
       "fieldConfig": {

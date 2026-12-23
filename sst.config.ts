@@ -113,6 +113,74 @@ export default $config({
     // it - so if it ever changes, re-run those test-metric-filter checks first.
     const fnLogging = { retention: "2 weeks", format: "text" } as const;
 
+    // ── CloudFront access logs ────────────────────────────────────────────
+    // One line per viewer request: path, status, IP, user agent, bytes. The
+    // Lambda logs cannot answer "who was that?": OpenNext writes no line per
+    // request, and the proxy answers redirects and 404s without logging. On
+    // 2026-12-15 staging took ~200k requests at 7.5/s for eight hours and on
+    // 2026-12-22 a crawler set off SlowQueries - and in both cases the source
+    // could not be identified, because nothing had recorded it.
+    //
+    // Standard (v1) logging into S3, because it is the free kind: CloudFront
+    // charges nothing to deliver these files, where v2 into CloudWatch Logs
+    // bills ingestion. What remains is S3 itself - a few hundred small PUTs a
+    // month and kilobytes of storage, well under a cent - and the lifecycle
+    // rule keeps the storage from growing.
+    //
+    // v1 delivery writes with ACLs (the `awslogsdelivery` account needs
+    // FULL_CONTROL), so this bucket is plain Pulumi with ACLs enabled rather
+    // than `sst.aws.Bucket`, which disables them. Reading: download the .gz
+    // files (`aws s3 sync s3://<bucket>/web/ .`), or point Athena at the prefix.
+    const accessLogs =
+      stage === "staging" || stage === "production"
+        ? (() => {
+            const bucket = new aws.s3.Bucket("AccessLogs", {
+              forceDestroy: stage !== "production",
+            });
+            new aws.s3.BucketPublicAccessBlock("AccessLogsPublicAccess", {
+              bucket: bucket.id,
+              blockPublicAcls: true,
+              blockPublicPolicy: true,
+              ignorePublicAcls: true,
+              restrictPublicBuckets: true,
+            });
+            const ownership = new aws.s3.BucketOwnershipControls("AccessLogsOwnership", {
+              bucket: bucket.id,
+              rule: { objectOwnership: "BucketOwnerPreferred" },
+            });
+            const owner = aws.s3.getCanonicalUserIdOutput();
+            new aws.s3.BucketAcl(
+              "AccessLogsAcl",
+              {
+                bucket: bucket.id,
+                accessControlPolicy: {
+                  owner: { id: owner.id },
+                  grants: [
+                    {
+                      grantee: { type: "CanonicalUser", id: owner.id },
+                      permission: "FULL_CONTROL",
+                    },
+                    {
+                      // CloudFront's log delivery account (fixed, documented ID).
+                      grantee: {
+                        type: "CanonicalUser",
+                        id: "c4c1ede66af53448b93c283ce9448c4ba468c9432aa01d700d3878632f77d2d0",
+                      },
+                      permission: "FULL_CONTROL",
+                    },
+                  ],
+                },
+              },
+              { dependsOn: [ownership] },
+            );
+            new aws.s3.BucketLifecycleConfiguration("AccessLogsExpiry", {
+              bucket: bucket.id,
+              rules: [{ id: "expire", status: "Enabled", filter: {}, expiration: { days: 30 } }],
+            });
+            return bucket;
+          })()
+        : undefined;
+
     // ── The Next.js site (OpenNext -> Lambda + CloudFront) ────────────────
     const web = new sst.aws.Nextjs("Web", {
       // SST pins OpenNext 3.9.14 for Next 15+, which predates full Next.js 16
@@ -185,6 +253,20 @@ export default $config({
         // will fail on Lambda - switch those to the default chain.
       },
       transform: {
+        // Access logs into the bucket above (staging and production only).
+        cdn: (args) => {
+          if (!accessLogs) return;
+          args.transform = {
+            ...args.transform,
+            distribution: (dist) => {
+              dist.loggingConfig = {
+                bucket: accessLogs.bucketDomainName,
+                prefix: "web/",
+                includeCookies: false,
+              };
+            },
+          };
+        },
         // APPEND to the server function's IAM (do NOT replace it - the object
         // form would drop OpenNext's own grants, incl. the ISR cache S3 bucket).
         // Use the function form to extend the existing permissions array:
@@ -412,27 +494,42 @@ export default $config({
       // 200-700ms each. Those are genuine slow queries - a Neon wake is
       // already counted apart (DbColdStarts) and never reaches this metric.
       //
-      // Measured on staging over 30 days (2026-11-19 to 2026-12-19), with a
-      // 15-minute window sliding in 5-minute steps, because CloudWatch does
-      // not evaluate on the same bin edges as a chart: the background is 0-6,
-      // a post-deploy burst reaches 57 in one window, and the most any burst
-      // held for two windows in a row was 18. 25 keeps a margin over that.
+      // One hour-long window, not several short ones, because a count that
+      // hovers near the threshold must not flap. CloudWatch re-evaluates every
+      // minute over SLIDING windows, not chart bins. The first version (25
+      // per 15 minutes, two windows) proved it on 2026-12-22: a crawler held
+      // staging at ~7 pages a minute for 1h45m, the windows read 23-28, and
+      // the alarm flipped ALARM/OK 16 times - 16 emails for one event. A 60-
+      // minute sum moves by one minute's worth at a time, so it crosses the
+      // line once on the way up and once on the way down. 100 per hour is the
+      // same rate as the old 50 per 30 minutes.
+      //
+      // Replayed through this rule minute by minute (15 days) and in 5-minute
+      // steps (60 days, 2026-10-26 to 2026-12-23): the 12-22 crawl is ONE
+      // ALARM and one OK, the 11-18 burst one more, and no post-deploy burst
+      // (up to 57 in 15 minutes, gone within the hour) reaches 100. The old
+      // rule replayed the same 12-22 data into exactly the 16 transitions
+      // that were emailed, which is what makes the replay trustworthy.
+      //
+      // Hysteresis proper (a lower threshold to clear than to fire) would need
+      // a composite alarm, which is outside the free tier - the long window is
+      // the free approximation of it.
       //
       // What it does not catch: a regression on a page viewed less than about
-      // once a minute never adds up to 25 per 15 minutes. That case is found
-      // in the logs (query below), not here. And production has not been
-      // measured - re-run the same measurement on its traffic before relying
-      // on this value there, since the count scales with request volume.
+      // twice a minute never adds up to 100 per hour. That case is found in
+      // the logs (query below), not here. And production has not been
+      // measured - re-run the same replay on its traffic before relying on
+      // this value there, since the count scales with request volume.
       alarm("SlowQueries", {
         namespace,
         metricName: "SlowQueries",
         statistic: "Sum",
         comparisonOperator: "GreaterThanOrEqualToThreshold",
-        threshold: 25,
-        period: 900,
-        evaluationPeriods: 2,
+        threshold: 100,
+        period: 3600,
+        evaluationPeriods: 1,
         alarmDescription:
-          'Slow queries sustained for 30 minutes. Logs Insights: filter msg = "slow_query" | stats count(), max(durationMs) by model, operation',
+          'Slow queries sustained: 100 or more in the last hour. Logs Insights: filter msg = "slow_query" | stats count(), max(durationMs) by model, operation',
       });
 
       // The two AWS-native metrics: free, and they catch what our own logger
