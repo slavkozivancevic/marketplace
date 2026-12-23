@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.1](https://github.com/slavkozivancevic/marketplace/compare/v0.3.0...v0.3.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* scanner and unknown URLs get a 404 before Clerk runs instead of a 307 or a 500, a broken Clerk handshake token no longer 500s, and an alarm emails when the CloudFront access-log bill doubles ([#79](https://github.com/slavkozivancevic/marketplace/issues/79)) ([275f097](https://github.com/slavkozivancevic/marketplace/commit/275f097893e9ee5266b890c1c84470e33e7a5272))
+* storefront slug lookups seek the (locale, slug) index instead of reading every translation row, and DEPLOYMENT.md gets a database restore runbook ([#75](https://github.com/slavkozivancevic/marketplace/issues/75)) ([f62a458](https://github.com/slavkozivancevic/marketplace/commit/f62a4585cd67574acac42db328316d6e3588fb96))
+* the SlowQueries alarm sums a sliding hour so a count hovering at the threshold no longer flips ALARM/OK every minute, CloudFront writes access logs to S3 so the next unexplained traffic can be traced, and the home brand strip prefetches on intent instead of on every rotation ([#78](https://github.com/slavkozivancevic/marketplace/issues/78)) ([ec96100](https://github.com/slavkozivancevic/marketplace/commit/ec96100f07b9c44a0ad96f81a976154fc1f10006))
+
+
+### Build & Maintenance
+
+* a SlowQueries alarm fires when slow queries stay at 25 or more per 15 minutes for half an hour, so a regressed query plan on a busy page is caught before a complaint - one more alarm on the existing metric, 9 of the free 10 ([#77](https://github.com/slavkozivancevic/marketplace/issues/77)) ([ca9d37b](https://github.com/slavkozivancevic/marketplace/commit/ca9d37be599ef066120a9519fa9d194f5d73d9ea))
+* build, CI and previews run on Node 24, the same runtime the Lambdas already use ([#72](https://github.com/slavkozivancevic/marketplace/issues/72)) ([63f8dcf](https://github.com/slavkozivancevic/marketplace/commit/63f8dcf4514a9389b404f372bb7484a263a0c265))
+* product video processing streams the upload from S3 straight to disk instead of holding the whole file in memory twice, so a 50 MB video uses ~64 KB of Lambda memory instead of ~100 MB ([#74](https://github.com/slavkozivancevic/marketplace/issues/74)) ([0b7d0a6](https://github.com/slavkozivancevic/marketplace/commit/0b7d0a638e5e1408f9c4af6a53658588106113a1))
+* the anyLocaleSlug plan tests seed a catalogue and ANALYZE it, so the planner chooses as it does in production instead of flipping a coin on empty tables ([#76](https://github.com/slavkozivancevic/marketplace/issues/76)) ([365b49d](https://github.com/slavkozivancevic/marketplace/commit/365b49d4ec16336f02bfad02af87140d24602509))
+
 ## [0.3.0](https://github.com/slavkozivancevic/marketplace/compare/v0.2.0...v0.3.0) (2026-12-05)
 
 
