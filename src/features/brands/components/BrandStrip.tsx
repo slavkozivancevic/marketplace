@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { ArrowRight } from "lucide-react";
 import { useTouchHover, touchActiveAttr } from "@/hooks/useTouchHover";
 import { BrandLogo } from "./BrandLogo";
@@ -81,6 +81,7 @@ function BrandSlot({
   onEngagedChange: (slot: number, engaged: boolean) => void;
 }) {
   const locale = useLocale();
+  const router = useRouter();
   const [hovered, setHovered] = useState(false);
   // Touch has no hover, so a touch that turns into a small swipe stands in for
   // the cursor - the same gesture the product grid, the department cards and
@@ -175,14 +176,34 @@ function BrandSlot({
 
   if (!slug) return <span className={shell}>{logo}</span>;
 
+  const href = { pathname: "/brands/[slug]", params: { slug } } as const;
+  // Prefetch on intent, not on sight. A default `<Link>` prefetches whenever
+  // it enters the viewport, and this row brings a new brand into view every
+  // few seconds, for as long as the page is open: measured on staging, one
+  // idle home page sent ~20 requests a minute (4 per brand, one per route
+  // segment), ~29k a day per open tab, all for pages nobody asked for.
+  // `prefetch={false}` turns off Next's hover and touch prefetch too, so they
+  // are put back by hand: a cursor arriving, a finger landing or keyboard
+  // focus, each a few hundred ms ahead of the click.
+  const prefetchOnIntent = () => router.prefetch(href);
+
   return (
     <Link
-      href={{ pathname: "/brands/[slug]", params: { slug } }}
+      href={href}
+      prefetch={false}
       aria-label={name}
       ref={containerRef}
       {...touchProps}
+      onTouchStart={(e) => {
+        touchProps.onTouchStart(e);
+        prefetchOnIntent();
+      }}
       {...touchActiveAttr(active)}
-      onMouseEnter={() => setHovered(true)}
+      onMouseEnter={() => {
+        setHovered(true);
+        prefetchOnIntent();
+      }}
+      onFocus={prefetchOnIntent}
       onMouseLeave={() => setHovered(false)}
       // Hands the brand to its page's loading state - see brandPageHint.
       onClick={() => rememberBrandForPage(slug, brand)}
